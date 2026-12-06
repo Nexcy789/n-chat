@@ -661,8 +661,8 @@ body::before{
 html.boot #msgs{opacity:0}
 
 /* 新消息入场：只给真的新到的那些做 */
-.row.fresh{animation:rowIn .24s cubic-bezier(.22,.61,.36,1)}
-@keyframes rowIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.row.fresh{animation:rowIn .28s cubic-bezier(.22,.61,.36,1)}
+@keyframes rowIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 
 /* 不支持毛玻璃就退回实色，别糊成一团 */
 @supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){
@@ -2185,8 +2185,10 @@ async function send(){
       saveDraft()
       showToast(r.error || '发送失败，内容已留在输入框')
     }
+    // refresh 里已经会在“有新消息”时重画；这里再画一次会把刚起头的入场动画掐掉
+    const before = seenMax[cur] || 0
     await refresh()
-    renderMsgs()
+    if ((seenMax[cur] || 0) === before) setTimeout(() => { void refresh() }, 150)
   } finally {
     sending = false
     if (btn) btn.classList.remove('loading')

@@ -112,13 +112,17 @@ export function createStore(dataDir) {
     writeFileAtomic(statePath, `${JSON.stringify(state, null, 2)}\n`)
   }
 
-  function append({ conv, from, text, at = Date.now(), image = '', replyTo = 0 }) {
+  function append({ conv, from, text, at = Date.now(), image = '', replyTo = 0, secret = false, to = '' }) {
     // text 可能是 undefined（调用方少传一个参数）。JSON.stringify 会把 undefined
     // 的字段整个丢掉，读回来就是 undefined，前端一 .slice 就崩 —— 这里兜住。
     const body = typeof text === 'string' ? text : ''
     const msg = { seq: nextSeq++, id: randomUUID(), conv, from, text: body, at }
     if (image) msg.image = image
     if (replyTo) msg.replyTo = Number(replyTo)
+    // 2026-12-06：角色之间的悄悄话。落库保留（后台能查），但前端和协调器都看不到。
+    // to 是收信人的 roleId；只有她自己的 unseen 会带上这条。
+    if (secret) msg.secret = true
+    if (secret && to) msg.to = to
     messages.push(msg)
     rev += 1
     try {
@@ -130,9 +134,10 @@ export function createStore(dataDir) {
     return { msg, persisted: true, error: null }
   }
 
-  /** 某个会话里的全部消息，按 seq 升序。带上音频文件名（有的话）。 */
+  /** 某个会话里的全部消息，按 seq 升序。带上音频文件名（有的话）。
+   * 悄悄话不在这里返回 —— 前端、协调器、归档都不该看到它们。 */
   function byConv(conv, limit = 500) {
-    const out = messages.filter((m) => m.conv === conv)
+    const out = messages.filter((m) => m.conv === conv && !m.secret)
     const sliced = out.length > limit ? out.slice(out.length - limit) : out
     return sliced.map((m) => (audioMap[m.id] ? { ...m, audio: audioMap[m.id] } : m))
   }
@@ -159,11 +164,14 @@ export function createStore(dataDir) {
     writeFileAtomic(join(dataDir, AUDIO_FILE), `${JSON.stringify(audioMap, null, 2)}\n`)
   }
 
-  /** 某个角色在某个会话里还没看过的消息。 */
+  /** 某个角色在某个会话里还没看过的消息。
+   * 悄悄话只有收信人能看到；说的人和第三人都当它不存在。 */
   function unseen(roleId, conv) {
     const key = `${conv}:${roleId}`
     const cursor = state.cursors[key] ?? 0
-    return messages.filter((m) => m.conv === conv && m.seq > cursor)
+    return messages.filter(
+      (m) => m.conv === conv && m.seq > cursor && (!m.secret || m.to === roleId),
+    )
   }
 
   function setCursor(roleId, conv, seq) {

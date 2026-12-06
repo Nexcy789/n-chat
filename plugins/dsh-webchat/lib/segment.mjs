@@ -57,15 +57,64 @@ function mergeTiny(pieces) {
 }
 
 /**
+ * 一段回复 → 要发出去的几条。
+ *
+ * 2026-11-30 改：**空行优先**。
+ *
+ * 原来只按标点切（换行和句号同一优先级），结果是她把两条意思用空行隔开时，
+ * 会被句号二次拆碎：
+ *   「群聊没做错。它在，我们也都在」
+ *   （空行）
+ *   「去洗把脸。回来角色二给你留灯」
+ * 她想发两条，切出来是四条，语义断在中间。
+ *
+ * 现在的顺序：
+ *   1. 先按空行（连续两个换行）切 —— 空行是她明确的「另起一条」信号，每块就是一条
+ *   2. 块内超过 80 字才按标点再拆（长段落还是得拆，不然一条刷屏）
+ *   3. 空行切出来的块之间不合并 —— 她故意分开的，不要又粘回去
+ *
  * @param {string} text
  * @returns {string[]}
  */
 export function segmentText(text) {
   const body = String(text ?? '').trim()
   if (body === '') return []
-  let pieces = sliceByRegex(body, HARD_BREAK)
-  if (pieces.length <= 1) pieces = sliceByRegex(body, SOFT_BREAK)
-  if (pieces.length <= 1) pieces = sliceByPauseWord(body)
+
+  // ① 空行 = 分条信号。块内如果还有单换行，也一并切开
+  const blocks = body
+    .split(/\n{2,}/)
+    .map((s) => s.trim())
+    .filter((s) => s !== '')
+  if (blocks.length > 1) {
+    return blocks.flatMap((b) =>
+      b.includes('\n')
+        ? b
+            .split(/\n+/)
+            .map((s) => s.trim())
+            .filter((s) => s !== '')
+        : [b],
+    )
+  }
+
+  // ② 没有空行，但有单换行：也算分条。太短的碎片并回去（"嗯"不该自己飞出去）
+  if (body.includes('\n')) {
+    const lines = body
+      .split(/\n+/)
+      .map((s) => s.trim())
+      .filter((s) => s !== '')
+    if (lines.length > 1) return mergeTiny(lines)
+  }
+
+  // ③ 纯一段：按老规矩，短的整条发，长的按标点拆
+  return splitBlock(body)
+}
+
+/** 一整段（没有空行）：短就不动，长了才按标点拆。 */
+function splitBlock(text) {
+  if ([...text].length < 30) return [text]
+  let pieces = sliceByRegex(text, HARD_BREAK)
+  if (pieces.length <= 1) pieces = sliceByRegex(text, SOFT_BREAK)
+  if (pieces.length <= 1) pieces = sliceByPauseWord(text)
   return mergeTiny(pieces)
 }
 

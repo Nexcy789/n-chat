@@ -11,7 +11,7 @@
 
 import { existsSync, mkdirSync, appendFileSync, readFileSync, writeFileSync, readdirSync, statSync, unlinkSync, rmSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
-import { isAbsolute, join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import { randomUUID, createHash } from 'node:crypto'
 import { networkInterfaces } from 'node:os'
 
@@ -28,18 +28,6 @@ import { writeFileAtomic } from './fsx.mjs'
 
 const NAME = 'dsh-webchat'
 export const name = NAME
-
-/**
- * 项目根目录。配置里的相对路径（data/webchat、workspace、backups）都按它算。
- * 优先取环境变量 NCHAT_HOME，没有就退回进程的工作目录。
- */
-const ROOT = resolve(String(process.env.NCHAT_HOME ?? '').trim() || process.cwd())
-
-/** 配置里的路径：绝对路径原样用，相对路径挂到 ROOT 下面。 */
-function asPath(value, fallback) {
-  const s = typeof value === 'string' && value.trim() !== '' ? value.trim() : fallback
-  return isAbsolute(s) ? s : join(ROOT, s)
-}
 
 /** 一轮回复的合并窗口：收到 assistant 消息后等这么久没新动静，就当作说完了。 */
 const MERGE_IDLE_MS = 1500
@@ -172,11 +160,12 @@ function normalizeConfig(raw) {
   return {
     enabled: cfg.enabled !== false,
     port: Number(cfg.port) || 4200,
-    dataDir: asPath(cfg.dataDir, 'data/webchat'),
-    workspaceRoot: asPath(cfg.workspaceRoot, 'workspace'),
+    dataDir: typeof cfg.dataDir === 'string' && cfg.dataDir !== '' ? cfg.dataDir : 'D:\\dsh-group\\data\\webchat',
+    workspaceRoot:
+      typeof cfg.workspaceRoot === 'string' && cfg.workspaceRoot !== ''
+        ? cfg.workspaceRoot
+        : 'D:\\dsh-group\\workspace',
     roles,
-    // 用户在投递内容里被叫成什么。填你自己的称呼（「他」「老板」「你」都行）
-    userName: typeof cfg.userName === 'string' && cfg.userName !== '' ? cfg.userName : '他',
     mentionBoost: Number(cfg.mentionBoost) || 0,
     maxConsecutive: Number(cfg.maxConsecutive) || 2,
     secondSpeakerChance: Number.isFinite(Number(cfg.secondSpeakerChance)) ? Number(cfg.secondSpeakerChance) : 0.2,
@@ -210,13 +199,17 @@ function normalizeConfig(raw) {
     missedBonusStep: Number.isFinite(Number(cfg.missedBonusStep)) ? Math.max(0, Number(cfg.missedBonusStep)) : 0.25,
     missedBonusMax: Number.isFinite(Number(cfg.missedBonusMax)) ? Math.max(0, Number(cfg.missedBonusMax)) : 3,
     heartbeatSec: Number(cfg.heartbeatSec) || 60,
-    backupDir: asPath(cfg.backupDir, 'backups'),
+    backupDir: typeof cfg.backupDir === 'string' && cfg.backupDir !== '' ? cfg.backupDir : 'backups',
     // 他发完一句会等一会儿看有没有下文。窗口内连着发的几条合成一批投给她，
     // 不然她说一句你回一句，像打乒乓。0 = 关掉，收到就投。
     mergeWindowMs: Number.isFinite(Number(cfg.mergeWindowMs)) ? Math.max(0, Number(cfg.mergeWindowMs)) : 4500,
     nativeImage: cfg.nativeImage === true,
-    ffprobePath: typeof cfg.ffprobePath === 'string' && cfg.ffprobePath !== '' ? cfg.ffprobePath : 'ffprobe',
-    ffmpegPath: typeof cfg.ffmpegPath === 'string' && cfg.ffmpegPath !== '' ? cfg.ffmpegPath : 'ffmpeg',
+    ffprobePath: typeof cfg.ffprobePath === 'string' && cfg.ffprobePath !== ''
+      ? cfg.ffprobePath
+      : 'ffprobe',
+    ffmpegPath: typeof cfg.ffmpegPath === 'string' && cfg.ffmpegPath !== ''
+      ? cfg.ffmpegPath
+      : 'ffmpeg',
   }
 }
 
@@ -251,13 +244,13 @@ function timeTag(at, now = Date.now()) {
   return `（${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${hm}）`
 }
 
-function renderLine(msg, rolesById, userName = '他') {
+function renderLine(msg, rolesById) {
   // 语音要标明：别的角色看到的是文字，不告诉她"这句是说的"，
   // 她会以为对方是打字回的，语气判断就会偏
   const tag = msg.image ? '[发了一张图]' : (msg.audio ? '[语音]' : '')
   const body = [tag, msg.text].filter((x) => x !== '').join(' ')
   const when = timeTag(msg.at)
-  if (msg.from === 'user') return `${userName}${when}：${body}`
+  if (msg.from === 'user') return `大老爷${when}：${body}`
   const role = rolesById.get(msg.from)
   return `${role?.name ?? msg.from}${when}：${body}`
 }
@@ -412,8 +405,7 @@ function nameOfRole(id) {
 
 /**
  * 这台机器现在的可用地址。
- * mesh = 组网工具（Tailscale / ZeroTier 之类）给的地址，走 100.64.0.0/10；
- * lan = 局域网私有网段。
+ * 组网工具的网段通常是 100.64.x.x，局域网的通常是 192.168 / 10. / 172.16-31。
  */
 function listHosts() {
   const out = []
@@ -424,7 +416,7 @@ function listHosts() {
         let kind = 'other'
         // 100.64.0.0/10 整个网段都是运营商级 NAT / 组网工具在用的，
         // 只认 100.64/100.65 的话换个网段就认不出来了。
-        if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(a.address)) kind = 'mesh'
+        if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(a.address)) kind = 'xedge'
         else if (/^(192\.168|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a.address)) kind = 'lan'
         if (kind === 'other') continue
         out.push({ kind, address: a.address, iface: name })
@@ -531,6 +523,10 @@ export function apply(ctx, rawConfig) {
   const lastMemeAt = new Map()
   /** conv → { n, at }：点名接话连了几环，防两人无限对喊 */
   const mentionChain = new Map()
+  /** conv → { n, at }：悄悄话来回了几个来回，防她俩无限私聊 */
+  const whisperChain = new Map()
+  /** roleId → 时间戳：主动开口时她选了沉默，这之前不再问她 */
+  const silentUntil = new Map()
   /** 记过"被忽略""没人回"的说话点，同一句只记一次 */
   const ignoredNotified = new Map()
   const anxiousNotified = new Map()
@@ -918,10 +914,13 @@ export function apply(ctx, rawConfig) {
       createArgs.agentOptions = {
         provider: selection.provider,
         model: selection.model,
-        // 思考强度压到低：日常闲聊不需要长思考，开着 high 会明显变慢也更贵
-        reasoningEffort: 'low',
+        // 2026-12-04 改为跟随默认模型配置，不再硬编码 'low'。
+        // 原来写死 low 会覆盖 agent-default-model 里的 reasoningEffort：
+        // Mimo 只有 off / high 两档，low 会被 clamp 成 high，思考直接开满，
+        // 配置里选「关闭」等于没选。
+        ...(selection.reasoningEffort === undefined ? {} : { reasoningEffort: selection.reasoningEffort }),
       }
-      writeLog('INFO', `新会话用模型 ${selection.provider}/${selection.model}`)
+      writeLog('INFO', `新会话用模型 ${selection.provider}/${selection.model}（思考 ${selection.reasoningEffort ?? '默认'}）`)
     } else {
       writeLog('WARN', '拿不到默认模型选择，新会话可能不会开始跑')
     }
@@ -1016,7 +1015,7 @@ function moodBlock(conv, roleId) {
   }
 }
 
-async function speak(conv, roleId, reason, mode = 'reply', token = '') {
+async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq = 0) {
     const agent = await ensureAgent(conv, roleId)
     if (!agent || typeof agent.followup !== 'function') {
       writeLog('WARN', `投递失败：${conv}/${roleId} 没有可用的 agent`)
@@ -1026,7 +1025,9 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '') {
     const spontaneous = mode === 'spontaneous' || mode === 'greeting'
     // 撤回过的别投给她。库里把撤回做成「text 清空 + recalled 标记」，
     // 不过滤的话她那边会收到一条空消息，图还在时还会顶着「[发了一张图]」。
-    const allUnseen = store.unseen(roleId, conv).filter((m) => !m.recalled)
+    // onlySeq 用于悄悄话：只把这一条投过去，不带上别的 backlog。
+    let allUnseen = store.unseen(roleId, conv).filter((m) => !m.recalled)
+    if (onlySeq > 0) allUnseen = allUnseen.filter((m) => m.seq === onlySeq)
     // 一次灌太多她会挑着回、前面的白投，所以有个上限。
     // 超了取**最近的** 80 条：跟得上现在比"补齐历史"重要 ——
     // 真有三小时前的话没接，她也不会突然捡起来说，反而更自然。
@@ -1042,7 +1043,7 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '') {
     }
 
     const peerNames = config.roles.filter((r) => r.id !== roleId).map((r) => r.name).join('、')
-    const lines = backlog.map((m) => renderLine(m, rolesById, config.userName))
+    const lines = backlog.map((m) => renderLine(m, rolesById))
     let extra = ''
 
     let text
@@ -1075,9 +1076,19 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '') {
       // 模板里没有「群里刚才什么样」这一块，补在后面
       const tail = lines.length > 0 ? `\n\n（你之前没看到这几条：\n${lines.join('\n')}）` : ''
       text = `${body}${tail}${extra}`
+      // 2026-12-06 沉默：主动开口是「可以不说」的，不是「必须说点啥」。
+      // 只回这个标签就当她这次咽回去了，不发消息，也不用编一句凑数。
+      text += '\n\n（不想说就只回 `[沉默]`，这次就不发了。不用为了回一句而回，憋着也没关系。）'
     } else {
       let header
-      if (conv === 'group') {
+      if (reason === 'whisper') {
+        // 悄悄话：只有这一条，主人前端看不到。提醒她回的时候也带前缀，
+        // 否则下一句会漏进群聊 —— 那这段秘密就白说了。
+        const fromId = backlog[0]?.from
+        const sender = rolesById.get(fromId)
+        const name = sender?.name || '她'
+        header = `[悄悄话 · 现在是 ${clockNow()} · 这是${name}单独跟你说的，只有你们两个知道，主人看不到这一段。\n回的时候在开头写「[给${name}的悄悄话]」，不然下一句会漏到群里去]`
+      } else if (conv === 'group') {
         header = `[群聊 · 现在是 ${clockNow()} · 你在群里，另外还有${peerNames}。下面是你没看到的消息]`
       } else {
         header = `[私聊 · 现在是 ${clockNow()} · 只有你们两个人]`
@@ -1089,7 +1100,7 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '') {
           try {
             const groupTail = store.byConv('group', 12)
             if (groupTail.length > 0) {
-              const tail = groupTail.map((m) => renderLine(m, rolesById, config.userName)).join('\n')
+              const tail = groupTail.map((m) => renderLine(m, rolesById)).join('\n')
               header += `\n（刚才群里最后几句，仅供参考，不用每条都回应：\n${tail}）`
             }
           } catch {
@@ -1350,14 +1361,75 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '') {
     // 她自己说"整条发"就别切 —— 写长段落、讲事情、情绪浓的时候她会这么标
     const wholeRequested = /^\s*\[(整条|merge)\]/iu.test(text)
     const body = text.replace(/^\s*\[(整条|merge)\]\s*/iu, '')
-    // 不到 30 字的一律整条发：一句话没必要拆成两半
-    const segs = (wholeRequested || [...body].length < 30 ? [body] : splitReply(body))
+
+    // 2026-12-06 沉默：主动开口时她可以「不想说」。整条回复只有这个标签就当她咽回去了 ——
+    // 不发消息、不落库，顺手给她一段冷静期（45 分钟），免得下一次心跳又问一遍。
+    // 只对自发 / 问候生效，回主人话的时候不能拿这个躲。
+    const SILENT = /^\s*[\[【]\s*(?:沉默|等会儿再说|先不说了|再等等|不想说)\s*[\]】]\s*$/u
+    // 2026-12-06 补：原来只放行「自发 / 问候」，点名链里的「被点名」被当成 reply，
+    // 她回 [沉默] 反而原样推到群里了（实测踩到）。真正要拦的只有「回主人」那几种
+    // —— 主人问话不能拿沉默躲。角色之间接话、悄悄话、自发、问候都可以选择不说。
+    const USER_TURN = new Set(['roll', 'second', 'mentioned', 'all'])
+    if (SILENT.test(body.trim())) {
+      // 不管什么场合，这条标签都不能推到前端
+      if (USER_TURN.has(turn.reason)) {
+        // 主人问她话，她只回了个沉默 —— 不发，但也不给冷却（不是主动场合）
+        writeLog('WARN', `${turn.roleId} 对主人的话只回了沉默（${turn.reason}），这条丢掉`)
+        endTurn(turn)
+        return
+      }
+      writeLog('INFO', `${turn.roleId} 选了沉默（${turn.reason}），这次不发`)
+      silentUntil.set(turn.roleId, Date.now() + 45 * 60_000)
+      // 她用沉默收场了，点名链也就自然结束 —— 别留着计数，下一轮重新起
+      mentionChain.delete(turn.conv)
+      endTurn(turn)
+      return
+    }
+
+    // 2026-12-06 悄悄话。**逐段判断**，不是「找第一个前缀然后后面全算」——
+    // 那样她只要把悄悄话写在开头，后面的正常发言就会被整段吞进悄悄话里
+    // （12-06 实测踩过：三段里第一段是悄悄话，二三段全发给角色二了）。
+    //
+    // 现在的规则：
+    //   1. 先按空行切块，跟她的排版一致
+    //   2. 每块自己看有没有 `[给X的悄悄话]`：块首有 → 整块是悄悄话；
+    //      块中间有 → 标签前算正常发言，标签后算悄悄话
+    //   3. 悄悄话里的内容**不再按标点切**（切了后半句会漏到群里）
+    //   4. 正常块照常 splitReply 分条
+    const WHISPER = /[\[【]\s*给\s*([^\]】]{1,12}?)\s*的\s*悄悄话\s*[\]】]\s*/u
+    const blocks = body.split(/\n{2,}/).map((s) => s.trim()).filter((s) => s !== '')
+    const whispers = []
+    const normalBlocks = []
+    for (const blk of blocks) {
+      const wm = WHISPER.exec(blk)
+      if (!wm) {
+        normalBlocks.push(blk)
+        continue
+      }
+      const before = blk.slice(0, wm.index).trim()
+      if (before !== '') normalBlocks.push(before)
+      const rawName = wm[1].trim()
+      const target = config.roles.find((r) => r.name === rawName || r.id === rawName)
+      const content = blk.slice(wm.index + wm[0].length).trim()
+      if (target && target.id !== turn.roleId && content !== '') {
+        whispers.push({ to: target.id, toName: target.name, text: content })
+      } else if (content !== '') {
+        // 名字对不上 / 给自己 / 只有前缀没内容 —— 退回正常发言，别吞她半句话
+        normalBlocks.push(blk)
+      }
+    }
+
+    // 分条交给 splitReply：短消息它自己会返回一条，不用在这儿设长度门槛。
+    // 2026-11-30 之前的门槛是「不到 30 字整条发」，结果她拿空行分成两条的短消息
+    // （「早。昨晚后来睡着了没有」+ 空行 + 「本大厨这边一直惦记着这件事」）被吞成一条。
+    const segs = (wholeRequested ? [normalBlocks.join('\n')] : normalBlocks.flatMap((b) => splitReply(b)))
       .map((seg) => {
         const m = /^\s*\[语音\]\s*/u.exec(seg)
         return m ? { text: seg.slice(m[0].length).trim(), voice: true } : { text: seg, voice: false }
       })
       .filter((seg) => seg.text !== '')
-    if (segs.length === 0) {
+
+    if (segs.length === 0 && whispers.length === 0) {
       endTurn(turn)
       return
     }
@@ -1365,6 +1437,39 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '') {
     // 这一轮算不算「主动开口」：自发 / 问候算，回你话不算。
     // 只用来记账（每日额度），判定用的是 reason，speak 里那套 mode 传不出来。
     const spontaneousTurn = modeOfReason(turn.reason) !== 'reply'
+
+    // 悄悄话先落库（收信人的 unseen 立刻能取到），投递排在本轮之后 ——
+    // 同时投会跟当前这轮抢 conv 锁。悄悄话一律落在群聊会话里，
+    // 私聊里说的也这样，不然她俩在 dm 里对不上。
+    //
+    // 链条锁：她俩可以来回说，但连续三轮就断，不然会无限循环
+    // （A 回 B、B 又回 A…… 没人打断就一直转）。
+    // 断开时消息仍然落库 —— 收信人下次正常开口时会从 unseen 里看到，
+    // 只是不立刻投、不触发下一轮回复。
+    if (whispers.length > 0) {
+      for (const w of whispers) {
+        const r = store.append({ conv: 'group', from: turn.roleId, text: w.text, secret: true, to: w.to })
+        const ch = whisperChain.get('group') || { n: 0, at: 0 }
+        const nowW = Date.now()
+        // 隔了 5 分钟以上算新的一段悄悄话，链长清零
+        const fresh = nowW - ch.at > 5 * 60 * 1000
+        const n = fresh ? 0 : ch.n
+        if (n >= 3) {
+          writeLog('INFO', `悄悄话链到第 ${n} 环，断开（防无限循环）：${turn.roleId}→${w.toName}`)
+          whisperChain.set('group', { n: 0, at: nowW })
+          continue
+        }
+        whisperChain.set('group', { n: n + 1, at: nowW })
+        writeLog('INFO', `悄悄话 ${turn.roleId}→${w.toName}：${w.text.slice(0, 24)}`)
+        const delay = segs.length * 1800 + 1200
+        const t = setTimeout(() => {
+          void speak('group', w.to, 'whisper', 'reply', '', r.msg.seq).catch((err) => {
+            writeLog('WARN', `悄悄话投递失败：${err instanceof Error ? err.message : String(err)}`)
+          })
+        }, delay)
+        if (typeof t.unref === 'function') t.unref()
+      }
+    }
 
     // 被"所有人"叫到的时候每人最多两条，三个人一起说，条数不掐会刷屏
     const cap = turn.reason === 'all' ? 2 : segs.length
@@ -1714,6 +1819,9 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '') {
 
     writeLog('INFO', `${conv} 投递：${count} 条合成一批（最后一句「${String(text).slice(0, 24)}」）`)
 
+    // 他一开口就是新话题：悄悄话链条清零，别把上一段的计数带过来
+    whisperChain.delete(conv)
+
     const decision = coord.pick(conv, store.byConv(conv, 200), { lastUserText: text || (image ? '（发了张图）' : '') })
     const tailSeq = store.maxSeq(conv)
 
@@ -1823,6 +1931,8 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '') {
       // 原来连着被晾三次就是 6 小时不主动，比每日额度还狠。
       const cd = config.impulseCooldownMin * 60000
       if (now - mood.lastSpokeAt(role.id) < cd) continue
+      // 上次主动开口她选了沉默：这次先跳过，别一问再问
+      if ((silentUntil.get(role.id) || 0) > now) continue
       const base = mood.score(role.id)
       // 轮空补偿：连着几轮别人开口、她没轮上，这次把她往上抬一档。
       // 惩罚那一半已经由冷却管着（刚说完的人根本进不了池），这里补的是另一半 ——
