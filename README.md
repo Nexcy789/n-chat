@@ -96,7 +96,13 @@ dsh plugin --profile group add ebbinghaus-memory      # 长期记忆，phfb
 dsh plugin --profile group add dsh-bili-scroll        # B 站账号/滚动辅助，c1overzz
 dsh plugin --profile group add dsh-memewiki           # 表情包，thawline
 dsh plugin --profile group add dsh-purge-plus         # 会话清理，luowang-ui
+dsh plugin --profile group add "github:ericenyan/dsh-yubagu"   # 去八股，ericenyan
 ```
+
+`dsh-yubagu` 治的是 AI 那套「这条我认 / 记下了 / 这句话我收下了」。
+它在开口之前先把要说的话拿去撞一次词表，撞上就整句退回去重说，不换词糊过去。
+上一版我试过换更强的模型来治这个毛病，效果确实好，账单直接翻倍；
+换了几个都没找到既便宜又老实的，最后还是退回 flash，用这个插件从外面卡住。
 
 作者和许可逐条列在 [CREDITS.md](CREDITS.md)。那里面还有一节写清楚了
 「哪些 QQ 时代的插件没放进来、原作者是谁、改过什么」——想看这块的去那边。

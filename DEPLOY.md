@@ -328,7 +328,12 @@ dsh plugin --profile group add ebbinghaus-memory      # 长期记忆，phfb
 dsh plugin --profile group add dsh-bili-scroll        # B 站账号/滚动辅助，c1overzz
 dsh plugin --profile group add dsh-memewiki           # 表情包，thawline
 dsh plugin --profile group add dsh-purge-plus         # 会话清理，luowang-ui
+dsh plugin --profile group add "github:ericenyan/dsh-yubagu"   # 去八股，ericenyan
 ```
+
+`dsh-yubagu` 值得单独说一句：它在模型开口之前先把要说的话撞一次词表，
+撞上「这条我认」「记下了」「这句话我收下了」这类就整句退回去重说。
+换更强的模型也能治这个毛病，但账单会翻倍，用这个更划算。
 
 装完同样要确认进了 `dsh.profile.bundles`。作者和许可见 [CREDITS.md](CREDITS.md)。
 

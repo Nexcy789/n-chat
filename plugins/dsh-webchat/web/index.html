@@ -19,6 +19,8 @@ html[data-scheme="light"]{color-scheme:light}
 
 /* 深色底 */
 html,html[data-scheme="dark"]{
+  /* 左右统一这一条沟：头像到边框、输入卡到边框都用它，天然对称 */
+  --gutter:14px;
   --bg:#0b0e14; --bg-deep:#070910;
   --panel:rgba(19,24,33,.78); --panel-solid:#131822; --panel-2:#1a2030;
   --glass:rgba(15,19,27,.72); --glass-strong:rgba(17,21,30,.88);
@@ -206,7 +208,7 @@ body::before{
   transition:background .25s ease,border-color .25s ease;
 }
 #chatHead{
-  height:58px;display:flex;align-items:center;padding:0 16px 0 18px;gap:11px;
+  height:58px;display:flex;align-items:center;padding:0 var(--gutter);gap:11px;
   background:transparent;
 }
 #chatHead .t{font-size:16px;font-weight:600;letter-spacing:.2px;line-height:1.3}
@@ -233,7 +235,7 @@ body::before{
 .row.same .who{display:none}
 .row.me{flex-direction:row-reverse}
 .row .b{max-width:min(calc(100% - 52px),640px);min-width:0;overflow-wrap:anywhere;word-break:break-word}
-.row .who{font-size:11px;color:var(--dimmer);margin:0 4px 4px;letter-spacing:.2px}
+.row .who{font-size:11px;color:var(--dimmer);margin:0 0 4px;letter-spacing:.2px}
 .row.me .who{text-align:right}
 .bub{
   padding:9px 13px;border-radius:17px;
@@ -335,8 +337,8 @@ body::before{
 /* ── 底部输入：悬浮大圆角卡片 ─────────────────────────────── */
 #composer{
   position:absolute;left:0;right:0;bottom:0;z-index:8;
-  padding:0 10px calc(10px + var(--nav-inset,0px));
-  padding:0 10px calc(10px + max(env(safe-area-inset-bottom,0px),var(--nav-inset,0px)));
+  padding:0 var(--gutter) calc(10px + var(--nav-inset,0px));
+  padding:0 var(--gutter) calc(10px + max(env(safe-area-inset-bottom,0px),var(--nav-inset,0px)));
   pointer-events:none;background:transparent;
 }
 #inputWrap,#replyBar,#pending{pointer-events:auto}
@@ -452,8 +454,8 @@ body::before{
   }
   #side.open{transform:none;box-shadow:0 0 60px rgba(0,0,0,.45)}
   #back{display:flex}
-  #chatHead{padding-left:12px}
-  #msgs{padding-left:12px;padding-right:12px}
+  #chatHead{padding-left:var(--gutter)}
+  #msgs{padding-left:var(--gutter);padding-right:var(--gutter)}
 }
 
 /* ── 长按操作 / 弹窗 ─────────────────────────────────────── */
@@ -694,6 +696,34 @@ html.boot #msgs{opacity:0}
 }
 #pending{max-width:880px;margin:0 auto 8px}
 
+/* ── 启动过渡页 ─────────────────────────────────────────── */
+#splash{
+  position:fixed;inset:0;z-index:60;
+  display:flex;align-items:center;justify-content:center;
+  background:
+    radial-gradient(120% 80% at 50% 0%,var(--glow-a),transparent 62%),
+    radial-gradient(90% 70% at 50% 100%,var(--glow-b),transparent 66%),
+    var(--bg);
+  transition:opacity .38s ease,visibility .38s ease;
+}
+#splash.out{opacity:0;visibility:hidden}
+.sp-inner{display:flex;flex-direction:column;align-items:center;gap:16px;transform:translateY(-4vh)}
+.sp-ava{
+  width:78px;height:78px;border-radius:26px;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(145deg,var(--accent),var(--accent-2));color:#fff;
+  box-shadow:0 18px 44px rgba(0,0,0,.34),0 0 90px var(--accent-glow),inset 0 1px 0 rgba(255,255,255,.28);
+  animation:spIn .52s cubic-bezier(.22,1.1,.36,1) both;
+}
+.sp-ava svg{width:42px;height:42px}
+.sp-name{font-size:17px;font-weight:600;letter-spacing:.6px;color:var(--text);animation:spIn .52s .06s both}
+.sp-dots{display:flex;gap:7px;margin-top:2px}
+.sp-dots i{width:5px;height:5px;border-radius:50%;background:var(--accent);opacity:.3;animation:spDot 1.15s ease-in-out infinite}
+.sp-dots i:nth-child(2){animation-delay:.16s}
+.sp-dots i:nth-child(3){animation-delay:.32s}
+@keyframes spIn{from{opacity:0;transform:translateY(12px) scale(.94)}to{opacity:1;transform:none}}
+@keyframes spDot{0%,100%{opacity:.22;transform:scale(.85)}45%{opacity:.95;transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.sp-ava,.sp-name,.sp-dots i{animation:none}}
+
 /* ── 触控热区：视觉尺寸不动，可点范围补到 44/48 ─────────── */
 #headGear,#headSearch,#back,#settings .close,#searchBar .x,#replyBar .x,#send,.tool{position:relative}
 #headGear::before{content:'';position:absolute;top:-5px;bottom:-5px;left:-5px;right:0}
@@ -728,6 +758,7 @@ html.boot #msgs{opacity:0}
 /* 主题必须在首帧之前定下来：先按本地偏好和系统状态写 data-scheme，
    样式表一上来就是对的，不会先黑一下再变白。 */
 (function(){
+  window.__bootT0 = performance.now();
   try{
     var m = localStorage.getItem('nchat_mode') || 'auto';
     var p = localStorage.getItem('nchat_theme') || 'night';
@@ -756,11 +787,22 @@ html.boot #msgs{opacity:0}
     } catch(e){}
   }catch(e){}
   // 万一主脚本挂了，6 秒后也要把列表露出来，别留个空屏
-  setTimeout(function(){ document.documentElement.classList.remove('boot') }, 6000);
+  setTimeout(function(){
+    document.documentElement.classList.remove('boot');
+    var sp = document.getElementById('splash');
+    if (sp) { sp.classList.add('out'); setTimeout(function(){ sp.remove() }, 420) }
+  }, 6000);
 })();
 </script>
 </head>
 <body>
+<div id="splash">
+  <div class="sp-inner">
+    <div class="sp-ava" id="spAva"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="10" r="2.4"/><path d="M15 19a4 4 0 0 1 5.5-3.7"/></svg></div>
+    <div class="sp-name" id="spName">群聊</div>
+    <div class="sp-dots"><i></i><i></i><i></i></div>
+  </div>
+</div>
 <div id="toast"></div>
 <div id="actions">
   <div class="sheet" id="actionList"></div>
@@ -1085,46 +1127,30 @@ function restoreAnchor(el, a) {
   return true
 }
 
-function renderMsgs(){
-  const el = document.getElementById('msgs')
-  const all = state.messages[cur] || []
-  const msgs = all.filter(m => m.text || m.image || m.audio || m.recalled)
+/** 上一屏画到哪儿了：会话、条数、内容签名。用来判断这次能不能只往后追加。 */
+let lastRender = { conv: '', count: 0, sig: '', prevFrom: null, prevAt: 0 }
 
-  // 记住现在的视口。贴底就继续贴底，否则记住锚点那条消息 ——
-  // 往前补历史或图片撑开时，位置都不会漂。
-  const prevTop = el.scrollTop
-  const prevHeight = el.scrollHeight
-  const atBottom = prevHeight - prevTop - el.clientHeight < 90
-  const keepAtBottom = stickBottom || atBottom
-  const anchor = keepAtBottom ? null : anchorOf(el)
-
-  if (!msgs.length) {
-    el.innerHTML = '<div class="sys">还没有消息，说句话试试</div>'
-    seenMax[cur] = 0
-    return
-  }
-  // 只有比上次画到的更晚的才算新消息，不然 300 条一起做入场动画，卡
-  const prevMax = seenMax[cur]
-  let html = '', prevFrom = null, prevAt = 0
-  // 发送状态只挂在整屏最后一条上：后面已经有回复了，就不必再提醒发没发出去
-  const tailSeq = msgs[msgs.length - 1].seq
-  const dlv = state.delivered?.[cur] || 0
-  for (const m of msgs) {
+/** 把一批消息拼成行 HTML。ctx 带上一批的收尾状态，跨批次也接得上。 */
+function rowsHtml(list, ctx){
+  let html = ''
+  let prevFrom = ctx.prevFrom
+  let prevAt = ctx.prevAt
+  const prevMax = ctx.prevMax
+  const tailSeq = ctx.tailSeq
+  const dlv = ctx.dlv
+  for (const m of list) {
     // 和上一条隔超过 5 分钟就插一个居中的时间，同一段对话里不重复显示
     if (!prevAt || m.at - prevAt > 5 * 60 * 1000) {
       html += `<div class="timediv" data-at="${m.at}" title="点一下看完整日期">${expandedTimes.has(m.at) ? fmtFull(m.at) : fmtTime(m.at)}</div>`
-      // 时间断开了就是新的一段。不把 prevFrom 清掉的话，同一个人隔半小时
-      // 再开口会被当成"接着说"，头像藏着不出，看着像没头没尾
+      // 时间断开了就是新的一段，头像要重新露出来
       prevFrom = null
     }
     prevAt = m.at
     const me = m.from === 'user'
     const who = me ? '你' : nameOf(m.from, state.roles.find(r=>r.id===m.from)?.name || m.from)
     const av = me ? '你' : avatarOf(m.from)
-    // 头像图先算好：离线又没缓存时给空串，下面退回内置 SVG
     const mySrc = me ? avatarSrc(custom.myAva || '') : ''
     const otherSrc = me || !String(av).startsWith('/uploads/') ? '' : avatarSrc(av)
-    if (prevFrom !== null && prevFrom !== m.from) html += ''
     const same = prevFrom === m.from && !m.replyTo
     const fresh = prevMax !== undefined && m.seq > prevMax
     html += `<div class="row${me?' me':''}${same?' same':''}${fresh?' fresh':''}" data-seq="${m.seq}">
@@ -1149,23 +1175,24 @@ function renderMsgs(){
     </div>`
     prevFrom = m.from
   }
-  el.innerHTML = html
+  return { html, prevFrom, prevAt }
+}
 
-  // 图片和语音都用 DOM 直接插 —— 这层的字符串模板对 <img>/<audio> 求值失效
-  for (const m of msgs) {
+/** 给一段行接上图片、语音、长按这些行为。只处理传进来的这批。 */
+function wireRows(root, list){
+  // 图片和语音都用 DOM 直接插 —— 字符串模板对 <img>/<audio> 求值失效
+  for (const m of list) {
     if (m.image && !m.recalled) {
-      const box = el.querySelector('.row[data-seq="' + m.seq + '"] .bub')
+      const box = root.querySelector('.row[data-seq="' + m.seq + '"] .bub')
       if (box) {
         const im = document.createElement('img')
         im.alt = ''
         const isMeme = String(m.image).startsWith('meme:')
         const path = imgUrl(m.image)
         if (isMeme) im.className = 'meme'
-        // 缓存过的图知道原始尺寸，先把位置占住。加载完高度不变，
-        // 列表就不会因为图片撑开而整体往上顶。
+        // 缓存过的图知道原始尺寸，先把位置占住，加载完高度不变
         const dim = mediaDim.get(path)
         if (isMeme) {
-          // 表情包按 118 封顶先算好尺寸，别等解码完再把整列顶下去
           if (dim) {
             const k = Math.min(1, 118 / Math.max(dim.w, dim.h))
             im.style.width = Math.round(dim.w * k) + 'px'
@@ -1175,10 +1202,10 @@ function renderMsgs(){
             im.style.height = '118px'
           }
         } else {
-          const box = imageBox(dim)
-          im.style.width = box.w + 'px'
-          im.style.height = box.h + 'px'
-          im.style.objectPosition = box.pos
+          const box2 = imageBox(dim)
+          im.style.width = box2.w + 'px'
+          im.style.height = box2.h + 'px'
+          im.style.objectPosition = box2.pos
         }
         im.style.cursor = 'zoom-in'
         im.onclick = () => openViewer(im.src)
@@ -1188,17 +1215,16 @@ function renderMsgs(){
     }
   }
 
-  // 语音条：QQ 那种，圆钮 + 进度 + 时长，文字默认收起，点「转文字」才显示
-  for (const m of msgs) {
+  // 语音条：圆钮 + 进度 + 时长，文字默认收起
+  for (const m of list) {
     if (!m.audio) continue
-    const row = el.querySelector('.row[data-seq="' + m.seq + '"]')
+    const row = root.querySelector('.row[data-seq="' + m.seq + '"]')
     if (!row) continue
     const wrap = row.querySelector('.vwrap')
     const bub = row.querySelector('.bub')
     if (!wrap) continue
 
     const audio = new Audio()
-    // metadata 而不是 none：进度条要知道总时长才能点着跳
     audio.preload = 'metadata'
 
     const btn = document.createElement('button')
@@ -1240,7 +1266,7 @@ function renderMsgs(){
       fill.style.width = Math.min(100, (audio.currentTime / audio.duration) * 100) + '%'
     }
 
-    // 进度条：点一下跳过去，按住左右滑就是拖。靠后端真的回 206 才成立。
+    // 进度条：点一下跳过去，按住左右滑就是拖
     let seeking = false
     const seekTo = (clientX) => {
       const d = Number(audio.duration)
@@ -1275,7 +1301,6 @@ function renderMsgs(){
     wrap.appendChild(dur)
     wrap.appendChild(txtBtn)
 
-    // 语音地址是异步定的：本地有就用 blob，在线就直连并顺手存一份，离线又没缓存就只能看文字
     void (async () => {
       const p = '/audio/' + encodeURIComponent(m.audio)
       const u = await mediaBlobUrl(p)
@@ -1288,13 +1313,13 @@ function renderMsgs(){
   }
 
   // 点自己的头像 → 换我自己的头像
-  el.querySelectorAll('.av[data-me="1"]').forEach(a => {
+  root.querySelectorAll('.av[data-me="1"]').forEach(a => {
     a.style.cursor = 'pointer'
     a.onclick = () => pickMyAvatar()
   })
 
   // 长按消息：复制 / 撤回
-  el.querySelectorAll('.row').forEach(row => {
+  root.querySelectorAll('.row').forEach(row => {
     let timer = null
     const seq = Number(row.dataset.seq)
     const start = () => {
@@ -1311,8 +1336,8 @@ function renderMsgs(){
     row.onpointerleave = cancel
   })
 
-  // 时间戳点一下展开完整日期，再点收回。展开过哪些存在 expandedTimes，重渲染不丢
-  el.querySelectorAll('.timediv').forEach(n => {
+  // 时间戳点一下展开完整日期，再点收回
+  root.querySelectorAll('.timediv').forEach(n => {
     const at = Number(n.dataset.at)
     n.onclick = () => {
       if (expandedTimes.has(at)) {
@@ -1324,20 +1349,87 @@ function renderMsgs(){
       }
     }
   })
+}
 
-  // 正在输入做成消息流末尾的一条，不占固定位置
-  if (state?.locked?.[cur]) {
-    const t = document.createElement('div')
-    t.className = 'typingRow'
-    t.innerHTML = '<span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="ttxt">正在输入</span>'
-    el.appendChild(t)
+/** 末尾那条「正在输入」：三个点和字，不挂头像。 */
+function addTypingRow(el){
+  if (!state?.locked?.[cur]) return
+  const t = document.createElement('div')
+  t.className = 'typingRow'
+  t.innerHTML = '<span class="tdot"></span><span class="tdot"></span><span class="tdot"></span><span class="ttxt">正在输入</span>'
+  el.appendChild(t)
+}
+
+function renderMsgs(){
+  const el = document.getElementById('msgs')
+  const all = state.messages[cur] || []
+  const msgs = all.filter(m => m.text || m.image || m.audio || m.recalled)
+
+  // 记住现在的视口。贴底就继续贴底，否则记住锚点那条消息
+  const prevTop = el.scrollTop
+  const prevHeight = el.scrollHeight
+  const atBottom = prevHeight - prevTop - el.clientHeight < 90
+  const keepAtBottom = stickBottom || atBottom
+  const anchor = keepAtBottom ? null : anchorOf(el)
+
+  if (!msgs.length) {
+    el.innerHTML = '<div class="sys">还没有消息，说句话试试</div>'
+    seenMax[cur] = 0
+    lastRender = { conv: cur, count: 0, sig: '', prevFrom: null, prevAt: 0 }
+    renderedSig = cur + ':0:0'
+    return
   }
 
-  // 位置还原：贴底的继续贴底；看历史的人按锚点消息放回原处
+  const prevMax = seenMax[cur]
+  const tailSeq = msgs[msgs.length - 1].seq
+  const dlv = state.delivered?.[cur] || 0
+  // 结构签名：seq + 撤回 + 语音。是上次的前缀，就说明只是尾部多了几条
+  const sig = msgs.map(m => m.seq + (m.recalled ? 'r' : '') + (m.audio ? 'a' : '')).join(',')
+  const locked = !!state?.locked?.[cur]
+
+  // ① 只有「正在输入」变了：动那一行就够，别重画整屏
+  if (lastRender.conv === cur && lastRender.count === msgs.length && lastRender.sig === sig) {
+    const has = el.querySelector('.typingRow')
+    if (has && !locked) has.remove()
+    else if (!has && locked) addTypingRow(el)
+    return
+  }
+
+  // ② 只是尾部追加：只画新增的几行
+  if (lastRender.conv === cur && lastRender.count > 0 && lastRender.count < msgs.length
+      && sig.startsWith(lastRender.sig + ',')) {
+    const add = msgs.slice(lastRender.count)
+    const built = rowsHtml(add, {
+      prevFrom: lastRender.prevFrom, prevAt: lastRender.prevAt,
+      prevMax, tailSeq, dlv
+    })
+    // 发送状态只挂最后一条，旧的先摘掉
+    el.querySelectorAll('.sendtag').forEach(n => n.remove())
+    const oldTyping = el.querySelector('.typingRow')
+    if (oldTyping) oldTyping.remove()
+    const tmp = document.createElement('div')
+    tmp.innerHTML = built.html
+    wireRows(tmp, add)
+    while (tmp.firstChild) el.appendChild(tmp.firstChild)
+    lastRender = { conv: cur, count: msgs.length, sig, prevFrom: built.prevFrom, prevAt: built.prevAt }
+    seenMax[cur] = tailSeq
+    renderedSig = cur + ':' + msgs.length + ':' + tailSeq
+    if (locked) addTypingRow(el)
+    if (keepAtBottom) el.scrollTop = el.scrollHeight
+    updateToBottom()
+    return
+  }
+
+  // ③ 其余情况（切会话、撤回、内容变化）整屏重建
+  const built = rowsHtml(msgs, { prevFrom: null, prevAt: 0, prevMax, tailSeq, dlv })
+  el.innerHTML = built.html
+  wireRows(el, msgs)
+  lastRender = { conv: cur, count: msgs.length, sig, prevFrom: built.prevFrom, prevAt: built.prevAt }
+  if (locked) addTypingRow(el)
   if (keepAtBottom) el.scrollTop = el.scrollHeight
   else if (!restoreAnchor(el, anchor)) el.scrollTop = Math.max(0, el.scrollHeight - (prevHeight - prevTop))
-  seenMax[cur] = msgs.length ? msgs[msgs.length - 1].seq : 0
-  renderedSig = cur + ':' + msgs.length + ':' + seenMax[cur]
+  seenMax[cur] = tailSeq
+  renderedSig = cur + ':' + msgs.length + ':' + tailSeq
   updateToBottom()
 }
 
@@ -2341,6 +2433,7 @@ function bindNetSwitch(){
   // 默认走局域网（手机和电脑同一个 Wi-Fi 就行）；
   // 装了组网工具（Tailscale 之类）的话，它的地址排第二，出门用那个。
   let hosts = Array.isArray(state?.hosts) ? state.hosts : []
+  // 后端还没重启（hosts 是空）就退回这个固定地址，别让按钮变灰
   if (hosts.length === 0) hosts = []
   const xe = hosts.find((h) => h.kind === 'lan') || hosts[0]
   // 页面本身是从壳里加载的（http://nchat.local），当前在用哪个地址得看 apiBase()
@@ -2684,6 +2777,27 @@ function reveal(){
   revealed = true
   syncInsets()
   requestAnimationFrame(function(){ document.documentElement.classList.remove('boot') })
+  // 过渡页至少待 620ms，别一闪而过；收的时候淡出再把节点摘掉
+  const wait = Math.max(0, 620 - (performance.now() - (window.__bootT0 || 0)))
+  setTimeout(function(){
+    const sp = document.getElementById('splash')
+    if (!sp) return
+    sp.classList.add('out')
+    setTimeout(function(){ sp.remove() }, 420)
+  }, wait)
+}
+
+/** 过渡页上的名字和群头像：自定义过就用自定义的。 */
+function paintSplash(){
+  const n = document.getElementById('spName')
+  if (n) n.textContent = custom.groupName || '群聊'
+  const a = document.getElementById('spAva')
+  if (!a) return
+  const av = avatarOf('group')
+  if (typeof av === 'string' && av.startsWith('/uploads/')) {
+    const src = avatarSrc(av)
+    if (src) a.innerHTML = '<img src="' + src + '" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">'
+  }
 }
 
 async function boot(){
@@ -2727,6 +2841,7 @@ async function boot(){
   void checkHealth()
 }
 
+paintSplash()
 boot().catch(function(e){ recordError('BOOT', String(e), 'boot') }).finally(function(){
   booting = false
   reveal()

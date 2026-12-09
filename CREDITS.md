@@ -98,8 +98,10 @@
 | [dsh-memewiki](https://github.com/thawline/dsh-memewiki) | [thawline](https://github.com/thawline) | MIT | 表情包库 |
 | [dsh-purge-plus](https://github.com/luowang-ui/dsh-purge-plus) | [luowang-ui](https://github.com/luowang-ui) | MIT | 会话清理 |
 | [dsh-agent-md](https://github.com/wwsmiler1-bit/dsh-agent-md) | [wwsmiler1-bit](https://github.com/wwsmiler1-bit) | MIT | 人格文件（AGENTS.md）管理 |
+| [dsh-yubagu](https://github.com/ericenyan/dsh-yubagu) | [ericenyan](https://github.com/ericenyan) | MIT | 去八股：开口前撞词表，撞上整句退回重说 |
 
 ```bash
 dsh plugin --profile <profile> add ebbinghaus-memory
 dsh plugin --profile <profile> add dsh-bili-scroll
+dsh plugin --profile <profile> add "github:ericenyan/dsh-yubagu"
 ```
