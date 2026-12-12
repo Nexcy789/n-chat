@@ -932,8 +932,12 @@ let seenMax = {}         // 每个会话已经画到第几条。刷新时拿它�
 let seenDlv = {}         // 每个会话的送达进度，变了要重画那行小字
 let switchingId = ''     // 正在加载哪个会话，别让轮询插进来抢渲染
 let convSig = ''         // 会话列表的指纹，没变就不重碰 DOM
-let pendingImage = ''   // 待发送的图片文件名
-let pendingReply = 0    // 正在引用哪一条的 seq
+// 附件只保留到页面关闭。上传完成时写回发起操作的会话。
+const composers = new Map()
+function composer(id = cur) {
+  if (!composers.has(id)) composers.set(id, { image: '', quote: null, upload: 0, busy: false })
+  return composers.get(id)
+}
 let stickBottom = true  // 是不是贴着底部。往上翻历史时不该被新消息拽回来
 let renderedSig = ''    // 上一帧画的是哪个会话、多少条、尾巴是谁
 let booting = true      // 启动阶段：先别让轮询插进来重画
@@ -2173,6 +2177,7 @@ async function switchTo(id, opts){
   const same = id === cur
   cur = id
   loadDraft()
+  paintComposer()
   stickBottom = true          // 换会话一定回到底部
   // 每个会话都从库里现取全量，切过去才翻得到最早那句
   switchingId = id
@@ -2197,7 +2202,36 @@ async function switchTo(id, opts){
   lastSeq[id] = seenMax[id]
 }
 
+function paintComposer(){
+  const draft = composer()
+  document.getElementById('input').readOnly = draft.busy
+  const bar = document.getElementById('replyBar')
+  bar.classList.toggle('on', !!draft.quote)
+  bar.querySelector('.who').textContent = draft.quote?.who || ''
+  bar.querySelector('.tx').textContent = draft.quote?.text || ''
+  const box = document.getElementById('pending')
+  box.textContent = ''
+  box.classList.toggle('on', !!draft.image)
+  if (!draft.image) return
+  const wrap = document.createElement('div')
+  wrap.className = 'pimg'
+  const im = document.createElement('img')
+  im.src = apiBase() + '/uploads/' + encodeURIComponent(draft.image)
+  const x = document.createElement('span')
+  x.className = 'x'
+  x.textContent = '×'
+  x.onclick = () => {
+    if (draft.busy) return
+    draft.upload++
+    draft.image = ''
+    paintComposer()
+  }
+  wrap.appendChild(im); wrap.appendChild(x); box.appendChild(wrap)
+}
+
 function pickImage(){
+  const id = cur, draft = composer(id)
+  if (draft.busy) return
   const inp = document.createElement('input')
   inp.type = 'file'
   inp.accept = 'image/*'
@@ -2205,6 +2239,8 @@ function pickImage(){
     const f = inp.files && inp.files[0]
     if (!f) return
     if (f.size > 12 * 1024 * 1024) { alert('图太大了，12MB 以内'); return }
+    if (draft.busy) return
+    const upload = ++draft.upload
     const rd = new FileReader()
     rd.onload = async () => {
       try {
@@ -2213,19 +2249,9 @@ function pickImage(){
           body: JSON.stringify({ data: rd.result, name: f.name })
         })
         if (!r.ok) { alert(r.error || '上传失败'); return }
-        pendingImage = r.name
-        const box = document.getElementById('pending')
-        box.textContent = ''
-        const wrap = document.createElement('div')
-        wrap.className = 'pimg'
-        const im = document.createElement('img')
-        im.src = apiBase() + '/uploads/' + encodeURIComponent(r.name)
-        const x = document.createElement('span')
-        x.className = 'x'
-        x.textContent = '×'
-        x.onclick = clearPending
-        wrap.appendChild(im); wrap.appendChild(x); box.appendChild(wrap)
-        box.classList.add('on')
+        if (upload !== draft.upload) return
+        draft.image = r.name
+        if (id === cur) paintComposer()
       } catch (e) { alert('上传出错：' + e.message) }
     }
     rd.readAsDataURL(f)
@@ -2234,57 +2260,49 @@ function pickImage(){
 }
 
 function clearReply(){
-  pendingReply = 0
-  const bar = document.getElementById('replyBar')
-  bar.classList.remove('on')
-  bar.querySelector('.who').textContent = ''
-  bar.querySelector('.tx').textContent = ''
-}
-
-function clearPending(){
-  pendingImage = ''
-  const box = document.getElementById('pending')
-  box.innerHTML = ''
-  box.classList.remove('on')
+  if (composer().busy) return
+  composer().quote = null
+  paintComposer()
 }
 
 async function send(){
+  const id = cur, draft = composer(id)
   const ta = document.getElementById('input')
   const btn = document.getElementById('send')
-  const text = ta.value.trim()
-  if ((!text && !pendingImage) || sending) return
-  sending = true
-  if (btn) btn.classList.add('loading')
-  const img = pendingImage
-  // 引用的是哪一条，必须在 clearReply() 之前抓到手里。
-  // 之前这里备份了却没用，body 里又读了 pendingReply —— 那会儿它已经被清成 0，
-  // 于是引用功能一直是哑的：引用条显示了，发出去的消息里 replyTo 永远是 0。
-  const reply = pendingReply
-  ta.value = ''
-  autoGrow(ta)
-  clearPending(); clearReply()
+  const text = ta.value.trim(), image = draft.image, replyTo = draft.quote?.seq || 0
+  if ((!text && !image) || sending) return
+  // 等确认再清空。切走后可以编辑别的会话，回包只操作原会话。
+  saveDraft()
+  sending = draft.busy = true
+  ta.readOnly = true
+  btn.classList.add('loading')
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 30000)
   try {
     const r = await api('/api/send', {
-      method:'POST', headers:{'content-type':'application/json'},
-      body: JSON.stringify({ conv: cur, text, image: img, replyTo: reply })
+      method:'POST', headers:{'content-type':'application/json'}, signal: controller.signal,
+      body: JSON.stringify({ conv: id, text, image, replyTo })
     })
     if (!r.ok) {
-      // 发失败就把内容还回输入框，别让人白打一遍
-      const ta2 = document.getElementById('input')
-      ta2.value = text
-      ta2.style.height = 'auto'
-      if (img) { pendingImage = img }
-      saveDraft()
-      showToast(r.error || '发送失败，内容已留在输入框')
+      showToast(r.error || '发送失败，草稿已保留')
+      return
     }
-    // refresh 里已经会在“有新消息”时重画；这里再画一次会把刚起头的入场动画掐掉
-    const before = seenMax[cur] || 0
-    await refresh()
-    if ((seenMax[cur] || 0) === before) setTimeout(() => { void refresh() }, 150)
+    localStorage.removeItem(draftKey(id))
+    if (draft.image === image) draft.image = ''
+    draft.quote = null
+    if (cur === id) { ta.value = ''; autoGrow(ta) }
+  } catch {
+    showToast('未确认发送结果，草稿已保留，请核对聊天记录再重试')
+    return
   } finally {
-    sending = false
-    if (btn) btn.classList.remove('loading')
+    clearTimeout(timer)
+    sending = draft.busy = false
+    btn.classList.remove('loading')
+    if (id === cur) paintComposer()
   }
+  const before = seenMax[id] || 0
+  await refresh()
+  if ((seenMax[id] || 0) === before) setTimeout(() => { void refresh() }, 150)
 }
 
 function buildAtMenu(){
@@ -2296,8 +2314,10 @@ function buildAtMenu(){
   menu.querySelectorAll('div').forEach(d => {
     d.onclick = () => {
       const ta = document.getElementById('input')
+      if (ta.readOnly) return
       const v = d.dataset.n
       ta.value = (ta.value ? ta.value + ' ' : '') + v + ' '
+      saveDraft()
       menu.classList.remove('on')
       ta.focus()
     }
@@ -2375,11 +2395,12 @@ function showActions(seq){
       if (it.k === 'copy') {
         navigator.clipboard?.writeText(m.text || '').catch(() => alert('复制失败'))
       } else if (it.k === 'quote') {
-        pendingReply = seq
-        const bar = document.getElementById('replyBar')
-        bar.querySelector('.who').textContent = '回复 ' + (m.from === 'user' ? '自己' : nameOf(m.from, m.from))
-        bar.querySelector('.tx').textContent = (m.text || '[图片]').slice(0, 40)
-        bar.classList.add('on')
+        if (composer().busy || m.conv !== cur) return
+        composer().quote = {
+          seq, who: '回复 ' + (m.from === 'user' ? '自己' : nameOf(m.from, m.from)),
+          text: (m.text || '[图片]').slice(0, 40)
+        }
+        paintComposer()
         document.getElementById('input').focus({ preventScroll: true })
       } else if (it.k === 'recall') {
         api('/api/recall', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ seq }) })
@@ -2801,6 +2822,7 @@ function paintSplash(){
 }
 
 async function boot(){
+  loadDraft()
   let meta = null
   try { meta = await loadMeta() } catch (e) {}
   void loadMediaDims()

@@ -28,8 +28,8 @@ export function createStore(dataDir) {
   let messages = []
   let nextSeq = 1
 
-  /** @type {{cursors: Record<string, number>, sessions: Record<string, string>, lock: Record<string, string>, readAt: Record<string, number>, delivered: Record<string, number>}} */
-  let state = { cursors: {}, sessions: {}, lock: {}, readAt: {}, delivered: {} }
+  /** @type {{whisperReads: Record<string, boolean>, cursors: Record<string, number>, sessions: Record<string, string>, lock: Record<string, string>, readAt: Record<string, number>, delivered: Record<string, number>}} */
+  let state = { whisperReads: {}, cursors: {}, sessions: {}, lock: {}, readAt: {}, delivered: {} }
   /** msgId → 音频文件名。语音是异步生成的，生成完补在这里，前端合并着读 */
   let audioMap = {}
   /**
@@ -70,6 +70,7 @@ export function createStore(dataDir) {
       try {
         const raw = JSON.parse(readFileSync(statePath, 'utf8'))
         state = {
+          whisperReads: raw?.whisperReads && typeof raw.whisperReads === 'object' ? raw.whisperReads : {},
           cursors: raw?.cursors && typeof raw.cursors === 'object' ? raw.cursors : {},
           sessions: raw?.sessions && typeof raw.sessions === 'object' ? raw.sessions : {},
           lock: raw?.lock && typeof raw.lock === 'object' ? raw.lock : {},
@@ -93,6 +94,7 @@ export function createStore(dataDir) {
     if (Number(maxCursor) > lastSeqNow) {
       console.warn(`[webchat] 游标 ${maxCursor} 超过现有最大 seq ${lastSeqNow}，聊天记录应该是被重置过，游标全部归零`)
       state.cursors = {}
+      state.whisperReads = {}
     }
 
     // 老版本没有 delivered 这个概念：把历史当成已送达，
@@ -116,21 +118,22 @@ export function createStore(dataDir) {
     // text 可能是 undefined（调用方少传一个参数）。JSON.stringify 会把 undefined
     // 的字段整个丢掉，读回来就是 undefined，前端一 .slice 就崩 —— 这里兜住。
     const body = typeof text === 'string' ? text : ''
-    const msg = { seq: nextSeq++, id: randomUUID(), conv, from, text: body, at }
+    const msg = { seq: nextSeq, id: randomUUID(), conv, from, text: body, at }
     if (image) msg.image = image
     if (replyTo) msg.replyTo = Number(replyTo)
     // 2026-12-06：角色之间的悄悄话。落库保留（后台能查），但前端和协调器都看不到。
     // to 是收信人的 roleId；只有她自己的 unseen 会带上这条。
     if (secret) msg.secret = true
     if (secret && to) msg.to = to
-    messages.push(msg)
-    rev += 1
     try {
       appendFileSync(chatPath, `${JSON.stringify(msg)}\n`, 'utf8')
     } catch (err) {
-      // 落盘失败也要让它出现在内存里，不然界面上会"发了没反应"
-      return { msg, persisted: false, error: err instanceof Error ? err.message : String(err) }
+      console.error('[webchat] 消息写入失败', err)
+      return { msg: null, persisted: false, error: err instanceof Error ? err.message : String(err) }
     }
+    nextSeq++
+    messages.push(msg)
+    rev += 1
     return { msg, persisted: true, error: null }
   }
 
@@ -170,11 +173,26 @@ export function createStore(dataDir) {
     const key = `${conv}:${roleId}`
     const cursor = state.cursors[key] ?? 0
     return messages.filter(
-      (m) => m.conv === conv && m.seq > cursor && (!m.secret || m.to === roleId),
+      (m) => m.conv === conv && m.seq > cursor && m.from !== roleId &&
+        (!m.secret || (m.to === roleId && !state.whisperReads[m.seq])),
     )
   }
 
+  // 单条悄悄话允许越过尚未投递的公开消息，不能移动普通游标。
+  function markWhisperRead(seq) {
+    state.whisperReads[seq] = true
+    saveState()
+  }
+
+  function quotedMessage(m) {
+    if (!m.replyTo || m.replyTo >= m.seq) return null
+    return messages.findLast(x => x.seq === m.replyTo && x.conv === m.conv && !x.secret && !x.recalled)
+  }
+
   function setCursor(roleId, conv, seq) {
+    if (Object.keys(state.whisperReads).length) for (const m of messages) {
+      if (m.secret && m.conv === conv && m.to === roleId && m.seq <= seq) delete state.whisperReads[m.seq]
+    }
     state.cursors[`${conv}:${roleId}`] = seq
     saveState()
   }
@@ -244,6 +262,8 @@ export function createStore(dataDir) {
     unseen,
     setCursor,
     cursorOf,
+    markWhisperRead,
+    quotedMessage,
     setDelivered,
     deliveredOf,
     maxSeq,

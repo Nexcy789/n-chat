@@ -244,7 +244,11 @@ function timeTag(at, now = Date.now()) {
   return `（${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${hm}）`
 }
 
-function renderLine(msg, rolesById) {
+function renderLine(msg, rolesById, quoted = null) {
+  if (quoted) {
+    const excerpt = renderLine(quoted, rolesById).slice(0, 300).replace(/[\r\n]+/g, ' ')
+    return '【引用 ' + excerpt + '】' + renderLine(msg, rolesById)
+  }
   // 语音要标明：别的角色看到的是文字，不告诉她"这句是说的"，
   // 她会以为对方是打字回的，语气判断就会偏
   const tag = msg.image ? '[发了一张图]' : (msg.audio ? '[语音]' : '')
@@ -1043,7 +1047,10 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
     }
 
     const peerNames = config.roles.filter((r) => r.id !== roleId).map((r) => r.name).join('、')
-    const lines = backlog.map((m) => renderLine(m, rolesById))
+    const lines = backlog.map((m) => {
+      const line = renderLine(m, rolesById, store.quotedMessage(m))
+      return m.secret && !onlySeq ? '【仅你可见的悄悄话，请勿在群里复述】' + line : line
+    })
     let extra = ''
 
     let text
@@ -1117,9 +1124,7 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
     const moodText = moodBlock(conv, roleId)
     if (moodText !== '') text = `${moodText}\n\n${text}`
 
-    const prevCursor = store.cursorOf(roleId, conv)
     const lastSeq = backlog.length > 0 ? backlog[backlog.length - 1].seq : store.maxSeq(conv)
-    store.setCursor(roleId, conv, lastSeq)
 
     lastActive = { conv, roleId }
     const sessionId = store.getSession(roleId, conv) || String(agent.id ?? '')
@@ -1144,7 +1149,7 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
       //   1. backlog 里的 —— 他发的图
       //   2. 她自己最近发过的 —— 抽帧、画图插进消息流的那几张
       // 第二条是 2026-11-27 补的。原来只扫 backlog，而她自己发的消息不在
-      // unseen 里（游标已经推过去了），于是她抽的帧永远进不了她自己的上下文，
+      // unseen 里（过滤了自己的输出），于是她抽的帧永远进不了她自己的上下文，
       // 只能干说「我这边看不到画面」。
       // 限 3 分钟：图刚出来那一两轮让她看一眼就够，别每轮都重复投。
       const ownShot = nativeImg
@@ -1156,7 +1161,11 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
       const imgPath = lastImg ? join(uploadDir, lastImg.image) : ''
       agent.followup(makeUserMessage(text, conv, { roleId, reason, backlog: backlog.length }, imgPath, config))
       // 真正送到模型手里了，前端那条「发送中」可以改成「已发送」
-      store.setDelivered(conv, lastSeq)
+      if (onlySeq > 0) store.markWhisperRead(onlySeq)
+      else {
+        store.setCursor(roleId, conv, lastSeq)
+        store.setDelivered(conv, lastSeq)
+      }
       // 私聊里带了群聊尾巴的这一轮记下来，之后半小时内不再带
       if (conv !== 'group') dmGroupTailAt.set(roleId, Date.now())
       writeLog('INFO', `投递 ${conv}/${roleId}：补 ${backlog.length} 条（${reason}${spontaneous ? ' · 自发' : ''}）`)
@@ -1164,9 +1173,6 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
     } catch (err) {
       writeLog('ERROR', `followup 失败：${err instanceof Error ? err.message : String(err)}`)
       pendingTurns.delete(sessionId)
-      // 投递失败：把游标退回去。不然这几条她永远不知道，
-      // 下一轮也从新游标开始，等于凭空少了一段对话。
-      store.setCursor(roleId, conv, prevCursor)
       return false
     }
   }
@@ -1263,8 +1269,8 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
             from: who.roleId,
             text: asVoice ? '' : '（唱了一段）',
           })
+          if (!msg) return { ok: false, error: '消息保存失败' }
           store.setAudio(msg.id, name)
-          store.setCursor(who.roleId, who.conv, msg.seq)
           writeLog('INFO', `翻唱入流 ${name}（${Math.round(buf.length / 1024)} KB，落 ${who.conv}/${who.roleId}）`)
           return { ok: true, messageId: msg.id }
         } catch (err) {
@@ -1278,7 +1284,7 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
         if (body === '') return null
         const who = mediaTarget()
         const { msg } = store.append({ conv: who.conv, from: who.roleId, text: body })
-        store.setCursor(who.roleId, who.conv, msg.seq)
+        if (!msg) return { ok: false, error: '消息保存失败' }
         return { ok: true, messageId: msg.id }
       },
     }
@@ -1449,6 +1455,7 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
     if (whispers.length > 0) {
       for (const w of whispers) {
         const r = store.append({ conv: 'group', from: turn.roleId, text: w.text, secret: true, to: w.to })
+        if (!r.persisted) continue
         const ch = whisperChain.get('group') || { n: 0, at: 0 }
         const nowW = Date.now()
         // 隔了 5 分钟以上算新的一段悄悄话，链长清零
@@ -1462,8 +1469,16 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
         whisperChain.set('group', { n: n + 1, at: nowW })
         writeLog('INFO', `悄悄话 ${turn.roleId}→${w.toName}：${w.text.slice(0, 24)}`)
         const delay = segs.length * 1800 + 1200
-        const t = setTimeout(() => {
-          void speak('group', w.to, 'whisper', 'reply', '', r.msg.seq).catch((err) => {
+        const t = setTimeout(async () => {
+          if (store.isLocked('group')) await waitUnlock('group', REPLY_TIMEOUT_MS)
+          // 与普通发言共用会话锁，避免覆盖 pendingTurns 或释放其他轮的锁。
+          const token = store.acquire('group')
+          if (!token) return // 未读记录仍保留，下一轮可以补到
+          armGuard('group', token)
+          void speak('group', w.to, 'whisper', 'reply', token, r.msg.seq).then(ok => {
+            if (!ok) endTurn({ conv: 'group', token })
+          }).catch((err) => {
+            endTurn({ conv: 'group', token })
             writeLog('WARN', `悄悄话投递失败：${err instanceof Error ? err.message : String(err)}`)
           })
         }, delay)
@@ -1491,7 +1506,7 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
           if (meme !== '') {
             const mt = setTimeout(() => {
               const r = store.append({ conv: turn.conv, from: turn.roleId, text: '', image: `meme:${meme}` })
-              store.setCursor(turn.roleId, turn.conv, r.msg.seq)
+              if (!r.persisted) return
               writeLog('INFO', `表情 ${turn.roleId}：${meme}`)
             }, 900 + Math.random() * 900)
             if (typeof mt.unref === 'function') mt.unref()
@@ -1526,7 +1541,7 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
       const seg = segs[i]
       const piece = seg.text
       const { msg } = store.append({ conv: turn.conv, from: turn.roleId, text: piece })
-      store.setCursor(turn.roleId, turn.conv, msg.seq)
+      if (!msg) { endTurn(turn); return }
       // 第三个参数是「这算不算主动开口」。以前这里只传了角色 id，spontaneous
       // 永远是 false，__global.count 永远是 0 —— 每日额度（maxPerDay）就从来没生效过。
       // 另外只在第一段记一次：一段话切成三条，只该吃一次额度。
@@ -1551,7 +1566,7 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
           if (meme !== '') {
             const mt = setTimeout(() => {
               const r = store.append({ conv: turn.conv, from: turn.roleId, text: '', image: `meme:${meme}` })
-              store.setCursor(turn.roleId, turn.conv, r.msg.seq)
+              if (!r.persisted) return
               writeLog('INFO', `表情 ${turn.roleId}：${meme}`)
             }, 900 + Math.random() * 900)
             if (typeof mt.unref === 'function') mt.unref()
@@ -1609,7 +1624,7 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
             const name = `img-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.png`
             writeFileSync(join(uploadDir, name), buf)
             const r = store.append({ conv: turn.conv, from: turn.roleId, text: '', image: name })
-            store.setCursor(turn.roleId, turn.conv, r.msg.seq)
+            if (!r.persisted) return
             writeLog('INFO', `插图 ${turn.roleId}：${shot.name}（${Math.round(buf.length / 1024)} KB）`)
           } catch (err) {
             writeLog('WARN', `插图失败：${err instanceof Error ? err.message : String(err)}`)
@@ -1668,7 +1683,7 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
           for (const seg of splitReply(lead)) {
             if (seg === '') continue
             const r = store.append({ conv: turn.conv, from: turn.roleId, text: seg })
-            store.setCursor(turn.roleId, turn.conv, r.msg.seq)
+            if (!r.persisted) return
           }
           // 发过就清空。不清的话每次工具调用都会把累积的全部正文再发一遍 ——
           // 画图那种连调四五次工具的活儿，同一句话会刷四五遍（2026-11-26 撞到）。
@@ -1751,7 +1766,10 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
    */
   async function onUserMessage(conv, text, image = '', replyTo = 0) {
     const { msg, persisted, error } = store.append({ conv, from: 'user', text, image, replyTo })
-    if (!persisted) writeLog('WARN', `消息落盘失败：${error}`)
+    if (!persisted) {
+      writeLog('ERROR', '消息落盘失败：' + error)
+      return { ok: false, error: '未能保存消息，请检查电脑存储后重试' }
+    }
     mood.onUserSpoke(Date.now(), text)
     // 他回来了，之前的"没人理"一笔勾销
     for (const r of config.roles) mood.onAnswered(r.id)
@@ -1826,10 +1844,7 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
     const tailSeq = store.maxSeq(conv)
 
     if (decision.silent) {
-      // 没人接也要把游标推掉，不然下次一开口就被这堆旧消息淹没
-      for (const role of config.roles) {
-        if (conv === 'group' || conv === `dm:${role.id}`) store.setCursor(role.id, conv, tailSeq)
-      }
+      // 本轮静默只更新前端送达状态，未读内容留给下次投递。
       writeLog('INFO', `${conv} 这轮不回了：${decision.why}`)
       // 处理过了，不是卡在半路 —— 前端不该一直挂「发送中」
       store.setDelivered(conv, tailSeq)
@@ -2291,6 +2306,7 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
           execFileSync(ff, ['-y', '-v', 'error', '-i', file, '-c:a', 'libmp3lame', '-b:a', '64k', join(audioDir2, name)], { timeout: 60000 })
         }
         const r = store.append({ conv, from: role, text: String(item.caption || '') })
+        if (!r.persisted) return null
         store.setAudio(r.msg.id, name)
         writeLog('INFO', `媒体回流：音频 ${name}（${conv}/${role}）`)
         return r.msg
@@ -2301,6 +2317,7 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
       if (!existsSync(uploadDir)) mkdirSync(uploadDir, { recursive: true })
       writeFileSync(join(uploadDir, name), readFileSync(file))
       const r = store.append({ conv, from: role, text: String(item.caption || ''), image: name })
+      if (!r.persisted) return null
       writeLog('INFO', `媒体回流：图片 ${name}（${conv}/${role}）`)
       return r.msg
     } catch (err) {
