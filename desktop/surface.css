@@ -1,0 +1,10 @@
+/* n-chat 2.1 · shared palette for the shell, chat and Android bundle */
+:root{--nc-bg:#0e111c;--nc-side:#161b2b;--nc-nav:#10131f;--nc-card:#1c2233;--nc-fg:#edf0fc;--nc-muted:#a2aec9;--nc-faint:#838eac;--nc-edge:#ffffff10;--nc-strong:#ffffff1c;--nc-fill:#ffffff0a;--nc-key:#a8b2ff;--nc-button:#636bdc;--nc-good:#63dabc;--nc-warn:#f5b07c;--nc-bad:#ff9ba8;color-scheme:dark}
+:root[data-scheme=light]{--nc-bg:#f4f6fb;--nc-side:#fff;--nc-nav:#eef1f8;--nc-card:#fff;--nc-fg:#192034;--nc-muted:#566480;--nc-faint:#748099;--nc-edge:#17214112;--nc-strong:#17214122;--nc-fill:#23375b0b;--nc-key:#495ecd;--nc-button:#5366d7;--nc-good:#087d68;--nc-warn:#a65219;--nc-bad:#bc364a;color-scheme:light}
+:root[data-palette=clay][data-scheme=dark]{--nc-bg:#17120f;--nc-side:#211a17;--nc-nav:#191311;--nc-card:#2b211d;--nc-key:#efac83;--nc-fg:#f8ede6;--nc-muted:#c7afa3;--nc-faint:#ad9186;--nc-button:#a75a33}
+:root[data-palette=clay][data-scheme=light]{--nc-bg:#fcf6f1;--nc-side:#fffcf9;--nc-nav:#f6ebe3;--nc-card:#fffdfb;--nc-key:#a14b26;--nc-fg:#342019;--nc-muted:#805f51;--nc-faint:#967564;--nc-button:#ac522c}
+:root[data-palette=plum][data-scheme=dark]{--nc-bg:#15101d;--nc-side:#20182a;--nc-nav:#181221;--nc-card:#281f34;--nc-key:#d798ff;--nc-fg:#f3eafa;--nc-muted:#c4adcf;--nc-faint:#a289b1;--nc-button:#8748b7}
+:root[data-palette=plum][data-scheme=light]{--nc-bg:#faf5fd;--nc-side:#fffcff;--nc-nav:#f0e9f8;--nc-card:#fff;--nc-key:#8642a9;--nc-fg:#301c40;--nc-muted:#715984;--nc-faint:#897494;--nc-button:#8b4cb0}
+:root[data-palette=celadon][data-scheme=dark]{--nc-bg:#0e1816;--nc-side:#152421;--nc-nav:#101d19;--nc-card:#1c2d29;--nc-fg:#e6f5ef;--nc-key:#91d2b4;--nc-muted:#a1c4b6;--nc-faint:#81a395;--nc-button:#347563}
+:root[data-palette=celadon][data-scheme=light]{--nc-bg:#f2f8f5;--nc-side:#fbfefc;--nc-nav:#e5f0eb;--nc-card:#fff;--nc-fg:#18362e;--nc-key:#216e57;--nc-muted:#4d7367;--nc-faint:#65867a;--nc-button:#347663}
+:root{--nc-focus:color-mix(in srgb,var(--nc-key) 13%,transparent);--nc-ring:color-mix(in srgb,var(--nc-key) 34%,transparent);--nc-glass:color-mix(in srgb,var(--nc-side) 91%,transparent)}

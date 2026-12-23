@@ -1,0 +1,46 @@
+const {Manager,match}=require('../manager.cjs')
+const test=require('node:test'),assert=require('node:assert/strict')
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net')
+const free=()=>new Promise((resolve,reject)=>{
+ const s=net.createServer()
+ s.on('error',reject)
+ s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p))})
+})
+test('Windows service lifecycle · isolated group fixture',async t=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'nchat-local-check-'))
+ const child=path.join(root,'core-fixture.cjs')
+ fs.copyFileSync(path.join(__dirname,'core-fixture.cjs'),child)
+ const c={root,home:path.join(root,'data'),local:root,node:process.execPath,bin:child,version:'fixture',
+  core:{name:'core',port:await free(),admin:await free()},voice:{name:'voice',port:await free()},paint:{name:'paint',port:await free()}}
+ const state=path.join(root,'data/webchat/state.json')
+ fs.mkdirSync(path.dirname(state),{recursive:true});fs.writeFileSync(state,'{"lock":{}}')
+ fs.writeFileSync(path.join(root,'port.txt'),String(c.core.port))
+ fs.writeFileSync(path.join(root,'data/webchat/chat.jsonl'),'')
+ fs.utimesSync(path.join(root,'data/webchat/chat.jsonl'),0,0)
+ const m=new Manager(c)
+ t.after(()=>{const p=m.owned.get('core')?.child;if(p?.connected)p.send('stop')})
+ const row=async()=>(await m.snapshot(true)).rows[0]
+ assert.equal((await row()).status,'off')
+ assert.throws(()=>m.act('unknown','start'))
+ const job=m.act('core','start')
+ assert.throws(()=>m.act('core','start'),/稍候/)
+ await job
+ const x=await row()
+ assert.equal(x.owned,true);assert.equal(x.status,'up')
+ const another=new Manager(c)
+ assert.equal((await another.snapshot(true)).rows[0].owned,false)
+ await assert.rejects(another.act('core','stop'),/外部/)
+ fs.writeFileSync(state,'{"lock":{"group":"busy"}}')
+ await assert.rejects(m.act('core','stop'),/仍在处理/)
+ fs.writeFileSync(state,'{"lock":{}}')
+ await m.act('core','restart')
+ const y=await row();assert.equal(y.owned,true);assert.notEqual(x.pid,y.pid)
+ await m.act('core','stop')
+ assert.equal((await row()).status,'off')
+ assert.equal(fs.readFileSync(path.join(root,'shutdown.txt'),'utf8'),'done\ndone\n')
+ const net={ports:[c.core.port],owners:{[c.core.port]:991},items:[]}
+ assert.equal(match(c,'core',net).status,'conflict')
+ m.configure('voice',false);assert.equal(new Manager(c).options.voice,false)
+ assert.throws(()=>m.configure('__proto__',true))
+})
+

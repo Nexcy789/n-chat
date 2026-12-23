@@ -87,6 +87,10 @@ public class MainActivity extends Activity {
         web.setBackgroundColor(0xFF0B0E14);
         // 布局变化（转屏、三键/手势切换、键盘）都重新量一次底部安全区
         web.getViewTreeObserver().addOnGlobalLayoutListener(this::pushInsets);
+        web.setOnApplyWindowInsetsListener((view,insets)->{
+            view.post(this::pushInsets);
+            return view.onApplyWindowInsets(insets);
+        });
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setVerticalScrollBarEnabled(false);
         web.setHorizontalScrollBarEnabled(false);
@@ -95,10 +99,10 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
-        s.setAllowFileAccess(true);
+        s.setAllowFileAccess(false);
         s.setAllowContentAccess(true);
-        s.setAllowFileAccessFromFileURLs(true);
-        s.setAllowUniversalAccessFromFileURLs(true);
+        s.setAllowFileAccessFromFileURLs(false);
+        s.setAllowUniversalAccessFromFileURLs(false);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);
@@ -116,15 +120,24 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "NChat");
         web.addJavascriptInterface(new Saver(), "AndroidSaver");
 
-        WebView.setWebContentsDebuggingEnabled(true);
+        WebView.setWebContentsDebuggingEnabled(false);
 
         web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
+                Uri u=req.getUrl();
+                return !("http".equals(u.getScheme()) && VHOST.equals(u.getHost()) && u.getPort()==-1 &&
+                  ("/setup".equals(u.getPath()) || "/app/".equals(u.getPath()) || "/app".equals(u.getPath())));
+            }
+            @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon) {
+                shellReady=false;
+            }
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
                 Uri u = req.getUrl();
                 if (u == null || !VHOST.equals(u.getHost())) return null;
                 String path = u.getPath();
                 if (path == null) path = "/";
+                if(path.startsWith("/picked/"))return selectedPhoto(path);
                 if (path.equals("/app") || path.equals("/app/") || path.equals("/app/index.html")) {
                     return html(shellHtml());
                 }
@@ -149,7 +162,7 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView v, String url) {
                 if (url == null || !url.startsWith(APP_URL)) return;
-                shellReady = false;
+                // ready() can fire before onPageFinished. Keep the result for this load.
                 // 2.6 秒还没等到页面的 ready 回调，说明这份壳跑不起来：
                 // 删掉热更新的文件，回落到包里自带的那份再试一次。
                 v.postDelayed(new Runnable() {
@@ -174,6 +187,7 @@ public class MainActivity extends Activity {
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> cb,
                                              FileChooserParams params) {
+                if(fileCallback!=null)fileCallback.onReceiveValue(null);
                 fileCallback = cb;
                 // 问的是图片就直接开相册（澎湃/HyperOS 下是系统相册），
                 // 别再弹文件管理器让人一层层翻目录
@@ -185,7 +199,14 @@ public class MainActivity extends Activity {
                     }
                 }
                 Intent i;
-                if (wantImage) {
+                boolean multi=params!=null && params.getMode()==FileChooserParams.MODE_OPEN_MULTIPLE;
+                if (wantImage && multi) {
+                    i=new Intent(Intent.ACTION_GET_CONTENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("image/*");
+                    i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
+                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                } else if (wantImage) {
                     i = new Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
                     i.setType("image/*");
                 } else {
@@ -237,7 +258,8 @@ public class MainActivity extends Activity {
         File f = new File(getFilesDir(), "shell.html");
         if (f.exists() && f.length() > 2000) {
             try {
-                return readFile(f);
+                String cached=readFile(f);
+                if(cached.contains("NChat.openConsole") && cached.contains("nchat-ui-21-r4.1-call22-v23"))return cached;
             } catch (Exception e) {
                 /* 读坏了就用内置的 */
             }
@@ -290,7 +312,7 @@ public class MainActivity extends Activity {
             c.setRequestMethod("GET");
             if (c.getResponseCode() != 200) return;
             String body = readAll(c.getInputStream());
-            if (body.length() < 2000 || !body.contains("nchat")) return;
+            if (body.length() < 2000 || !body.contains("nchat-ui-21-r4.1-call22-v23")) return;
 
             byte[] data = body.getBytes(StandardCharsets.UTF_8);
             String hash = md5(data);
@@ -348,8 +370,11 @@ public class MainActivity extends Activity {
 
         View dv = getWindow().getDecorView();
         int flags = dv.getSystemUiVisibility();
-        // 底部延伸到导航栏下面，横条浮在内容上；状态栏仍然占位，保持纯色
-        flags |= View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+        // Let the chat surface extend behind gesture navigation. Insets below
+        // reserve only the part of the WebView actually covered by the IME.
+        flags &= ~View.SYSTEM_UI_FLAG_LAYOUT_STABLE;
+        flags |= View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+        getWindow().setNavigationBarColor(Color.TRANSPARENT);
         if (light) {
             flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -378,49 +403,57 @@ public class MainActivity extends Activity {
     /** 状态栏盖住了页面顶部多少。页面没铺到栏下面时应该是 0。 */
     private int statusInsetDp() {
         try {
-            int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
-            int h = id > 0 ? getResources().getDimensionPixelSize(id) : 0;
-            if (web == null || h <= 0) return 0;
+            if (web == null) return 0;
+            WindowInsets wi = web.getRootWindowInsets();
+            int top;
+            if (wi == null) return 0;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                top = wi.getInsets(WindowInsets.Type.statusBars() | WindowInsets.Type.displayCutout()).top;
+            } else {
+                top = wi.getSystemWindowInsetTop();
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && wi.getDisplayCutout() != null)
+                    top = Math.max(top, wi.getDisplayCutout().getSafeInsetTop());
+            }
             int[] loc = new int[2];
             web.getLocationOnScreen(loc);
-            // 减几 dp：顶栏本身还有内边距，全给足会显得空
-            return Math.max(0, dpOf(h - loc[1]) - 5);
+            return Math.max(0,dpOf(top - loc[1]));
         } catch (Exception e) {
             return 0;
         }
     }
 
-    /** 导航栏实际占了多高（手势横条约 24dp，三键约 48dp）。 */
-    private int navInsetDp() {
-        int b = 0;
-        try {
-            WindowInsets wi = web == null ? null : web.getRootWindowInsets();
-            if (wi != null) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    b = wi.getInsets(WindowInsets.Type.navigationBars()).bottom;
-                } else {
-                    b = wi.getSystemWindowInsetBottom();
-                }
-            }
-        } catch (Exception e) {
-            b = 0;
-        }
-        int dp = dpOf(b);
-        // 键盘弹起时个别机型会把 IME 高度算进 bottom，那种不算安全区
-        if (dp > 96) dp = 0;
-        return dp;
+    private int lastIme=-1;
+    private int bottomOverlapDp(int inset) {
+        if (web==null || inset<=0 || web.getHeight()<=0)return 0;
+        int[] pos=new int[2];
+        web.getLocationInWindow(pos);
+        int covered=pos[1]+web.getHeight()-(web.getRootView().getHeight()-inset);
+        return Math.max(0,dpOf(Math.min(inset,covered)));
     }
-
+    private int navInsetDp(){
+        WindowInsets wi=web==null?null:web.getRootWindowInsets();
+        if(wi==null)return 0;
+        int b=Build.VERSION.SDK_INT>=Build.VERSION_CODES.R
+            ?wi.getInsets(WindowInsets.Type.navigationBars()).bottom:wi.getSystemWindowInsetBottom();
+        return dpOf(b)>96?0:bottomOverlapDp(b);
+    }
     private void pushInsets() {
         if (web == null) return;
-        int st = statusInsetDp();
-        int nav = navInsetDp();
-        if (st == lastStatus && nav == lastNav) return;
-        lastStatus = st;
-        lastNav = nav;
-        web.evaluateJavascript("(function(){var r=document.documentElement;"
+        int st=statusInsetDp(), nav=navInsetDp(), ime=0;
+        WindowInsets wi=web.getRootWindowInsets();
+        if(wi!=null && Build.VERSION.SDK_INT>=Build.VERSION_CODES.R && wi.isVisible(WindowInsets.Type.ime())){
+            ime=bottomOverlapDp(wi.getInsets(WindowInsets.Type.ime()).bottom);
+            nav=0;
+        }else if(wi!=null && Build.VERSION.SDK_INT<Build.VERSION_CODES.R && dpOf(wi.getSystemWindowInsetBottom())>96){
+            ime=bottomOverlapDp(wi.getSystemWindowInsetBottom());
+            nav=0;
+        }
+        if(st==lastStatus && nav==lastNav && ime==lastIme)return;
+        lastStatus=st;lastNav=nav;lastIme=ime;
+        web.evaluateJavascript("(function(){var r=document.documentElement;if(!r)return;"
                 + "r.style.setProperty('--status-inset','" + st + "px');"
-                + "r.style.setProperty('--nav-inset','" + nav + "px')})()", null);
+                + "r.style.setProperty('--nav-inset','" + nav + "px');"
+                + "r.style.setProperty('--ime-lift','" + ime + "px')})()", null);
     }
 
     /** 系统切了深色/浅色。页面「跟随系统」时会重新算一遍主题。 */
@@ -430,6 +463,59 @@ public class MainActivity extends Activity {
         if (web == null) return;
         boolean dark = (cfg.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         web.evaluateJavascript("window.__nchatSysTheme&&window.__nchatSysTheme(" + (dark ? "true" : "false") + ")", null);
+    }
+
+// Content URIs from a system picker need not be seekable or have a
+    // consistent mtime. Consume each selection once via the app's virtual origin.
+    private final java.util.concurrent.ConcurrentHashMap<String, Uri> picks =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private static final int MAX_PHOTO_BYTES = 12 * 1024 * 1024;
+    private WebResourceResponse selectedPhoto(String path) {
+        Uri uri = picks.remove(path);
+        if (uri == null || !"content".equals(uri.getScheme()))
+            return new WebResourceResponse("text/plain","utf-8",new ByteArrayInputStream(new byte[0]));
+        try (InputStream in = getContentResolver().openInputStream(uri)) {
+            String mime = getContentResolver().getType(uri);
+            if (mime == null || !mime.startsWith("image/") || in == null) throw new java.io.IOException();
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buffer = new byte[32768];
+            int n;
+            while ((n = in.read(buffer)) != -1) {
+                if (out.size()+n > MAX_PHOTO_BYTES) {
+                    return new WebResourceResponse("text/plain","utf-8",413,"Too Large",
+                        java.util.Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
+                }
+                out.write(buffer,0,n);
+            }
+            return new WebResourceResponse(mime,null,200,"OK",
+                java.util.Collections.singletonMap("Cache-Control","no-store"),
+                new ByteArrayInputStream(out.toByteArray()));
+        } catch(Exception ignored) {
+            return new WebResourceResponse("text/plain","utf-8",400,"Read failed",
+                java.util.Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
+        }
+    }
+
+    private void deliverPictures(Uri[] uris, ValueCallback<Uri[]> receiver) {
+        if(uris==null||uris.length==0||web==null||!APP_URL.equals(web.getUrl())){
+            receiver.onReceiveValue(uris);return;
+        }
+        if(uris.length>9){
+            receiver.onReceiveValue(null);
+            android.widget.Toast.makeText(this,"一次最多选择 9 张图片",android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final org.json.JSONArray tickets = new org.json.JSONArray();
+        for(Uri u:uris){
+            if(u==null || !"content".equals(u.getScheme())){receiver.onReceiveValue(uris);return;}
+        }
+        for(Uri u:uris){
+            final String key="/picked/"+java.util.UUID.randomUUID();
+            picks.put(key,u);tickets.put(key);
+            web.postDelayed(()->picks.remove(key),90000);
+        }
+        web.evaluateJavascript("typeof window.__nchatReceivePictures==='function' && window.__nchatReceivePictures("+tickets.toString()+")",
+            answer->receiver.onReceiveValue("true".equals(answer)?null:uris));
     }
 
     /* ── 系统事件 ─────────────────────────────────────────── */
@@ -450,8 +536,9 @@ public class MainActivity extends Activity {
                         out = new Uri[]{data.getData()};
                     }
                 }
-                fileCallback.onReceiveValue(out);
-                fileCallback = null;
+                ValueCallback<Uri[]> receiver=fileCallback;
+                fileCallback=null;
+                deliverPictures(out,receiver);
             }
             return;
         }
@@ -599,6 +686,21 @@ public class MainActivity extends Activity {
 
     /** 页面和原生之间就这三件事：服务器地址、当前会话、加载成功。 */
     private class Bridge {
+        @JavascriptInterface public void openVoice(String role,String scheme) {
+            if(role==null||!role.matches("role1|role2|role3"))return;
+            runOnUiThread(()->{
+                if(web==null||!isWatching()||isFinishing()||!APP_URL.equals(web.getUrl()))return;
+                startActivity(new Intent(MainActivity.this,CallActivity.class)
+                    .putExtra("role",role).putExtra("light","light".equals(scheme)));
+            });
+        }
+        @JavascriptInterface public void openConsole() {
+            runOnUiThread(() -> {
+                if(web==null || !isWatching() || isFinishing())return;
+                String u=web.getUrl();
+                if(APP_URL.equals(u)||SETUP_URL.equals(u))startActivity(new Intent(MainActivity.this,ConsoleActivity.class));
+            });
+        }
         @JavascriptInterface
         public void saveServer(String url) {
             if (url == null || url.isEmpty()) return;

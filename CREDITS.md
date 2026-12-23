@@ -26,7 +26,7 @@
 开口闸门（静默、配额、冷却、作息）是它先写出来的，不是本项目原创。
 本项目做的是把「一个人私聊」改成「几个人在群里」，见下面的逐条说明。
 
-## 三、进了仓库的六个插件
+## 三、进了仓库的七个插件
 
 | 插件 | 上游 | 作者 | 改了什么 |
 |---|---|---|---|
@@ -36,6 +36,7 @@
 | `dsh-skin-deepglass` | 无上游，独立写的 | 本项目作者 | — |
 | `dsh-bili` | 本项目自己的 `dsh-qq-bili` | 本项目作者 | **改名**（原名带 qq，但它一行 OneBot 都没有）。**去掉硬编码**：凭证文件、ASR 解释器、模型缓存三处 `D:\` 路径改成配置项，默认走当前环境 |
 | `dsh-doubao-painter` | [liangzz1998/dsh-doubao-painter](https://github.com/liangzz1998/dsh-doubao-painter) | liangzz1998 | **加了一处**：出图后调 `globalThis.__dshMediaEmit` 把图推给聊天界面，原版只返回路径、网页里看不到图。改动点集中在 `lib/index.js` 的 `emitImages()`，约 12 行。去水印逻辑里的 ffmpeg 路径改成默认走 PATH |
+| `dsh-compact-prompt` | 无上游，独立写的 | 本项目作者 | — |
 
 ### 前端界面
 
@@ -73,6 +74,8 @@
 | **Breeze-TTS-2 权重** | [BreezeBlue/Breeze-TTS-2](https://huggingface.co/BreezeBlue/Breeze-TTS-2) | **研究与非商用许可** | 同上，3.5B / Q8_0 约 3.3 GB | 同上 |
 | **Seed-VC** | [Plachtaa/seed-vc](https://github.com/Plachtaa/seed-vc) | GPL-3.0 | 零样本音色转换，`dsh-cover` 调它的命令行 | 翻唱用不了 |
 | **faster-whisper** | [SYSTRAN/faster-whisper](https://github.com/SYSTRAN/faster-whisper) | MIT | 视频字幕的本地 ASR，`dsh-bili` 用它转写 | `bili_video` 只给标题简介 |
+| **sherpa-onnx** | [k2-fsa/sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | Apache-2.0 | 语音通话的 VAD + 语音识别（`voice-call/listen.cjs`） | 通话用不了 |
+| **SenseVoice 模型** | [k2-fsa/sherpa-onnx 模型页](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models) | 见模型页 | 通话的语音识别权重（约 230 MB），放 `voice-call/models/` | 同上 |
 | **FFmpeg** | [ffmpeg.org](https://ffmpeg.org/) | LGPL-2.1+ / GPL | 音频转码、取图片尺寸、裁水印 | 语音、原生图片块、去水印降级 |
 | **豆包客户端** | 字节跳动 | 闭源 | 画图的实际执行者，`dsh-doubao-painter` 用 CDP 驱动它 | 画图用不了 |
 | **SnowLuma** | QQ 协议端 | 见其发布页 | 只有回到 QQ 模式才需要 | 与网页模式无关 |

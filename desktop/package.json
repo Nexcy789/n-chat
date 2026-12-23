@@ -1,0 +1,7 @@
+{
+  "name": "n-chat-desktop",
+  "private": true,
+  "version": "2.3.0",
+  "description": "N-chat 桌面端（Electron）：聊天、服务管理、语音通话、手机控制台",
+  "main": "main.cjs"
+}

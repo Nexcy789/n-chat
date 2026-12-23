@@ -82,7 +82,7 @@ dsh group --from-default-profile web --dump-config > nul
 
 ## 4. 装插件
 
-六个插件都在 `<项目根>\plugins\` 下，用 `link:` 挂进去，改代码不用重装。
+七个插件都在 `<项目根>\plugins\` 下，用 `link:` 挂进去，改代码不用重装。
 **`link:` 后面要写绝对路径**，pnpm 不会按 profile 目录去推相对路径：
 
 ```bash
@@ -92,6 +92,7 @@ dsh plugin --profile group add "link:<项目根>/plugins/dsh-cover"
 dsh plugin --profile group add "link:<项目根>/plugins/dsh-skin-deepglass"
 dsh plugin --profile group add "link:<项目根>/plugins/dsh-bili"
 dsh plugin --profile group add "link:<项目根>/plugins/dsh-doubao-painter"
+dsh plugin --profile group add "link:<项目根>/plugins/dsh-compact-prompt"
 ```
 
 `<项目根>` 换成真实路径，例如 `D:/n-chat`。装完 `dsh plugin` 会把插件名写进
@@ -106,7 +107,7 @@ dsh plugin --profile group add "link:<项目根>/plugins/dsh-webchat"
 ```
 
 还不行就手改 `<项目根>\data\profiles\group\package.json`，在
-`dsh.profile.bundles` 数组里加六行（这一定有效，实测过）：
+`dsh.profile.bundles` 数组里加七行（这一定有效，实测过）：
 
 ```json
 {
@@ -120,7 +121,8 @@ dsh plugin --profile group add "link:<项目根>/plugins/dsh-webchat"
         "dsh-cover",
         "dsh-skin-deepglass",
         "dsh-bili",
-        "dsh-doubao-painter"
+        "dsh-doubao-painter",
+        "dsh-compact-prompt"
       ]
     }
   }
@@ -132,7 +134,7 @@ dsh plugin --profile group add "link:<项目根>/plugins/dsh-webchat"
 没有豆包客户端就把 `dsh-doubao-painter` 的 `enabled` 设 false——不设也不至于崩，
 但它会一直连不上 9225 端口刷日志。
 
-验证（应该打出六行 `# == dsh-xxx`）：
+验证（应该打出七行 `# == dsh-xxx`）：
 
 ```bash
 dsh --profile group --dump-config | findstr "== dsh-"
@@ -318,6 +320,35 @@ ffprobe -version
 ```
 
 配置里 `ffmpegPath: 'ffmpeg'` 就是走 PATH；要指定路径就写绝对路径。
+
+### 语音通话（可选）
+
+`voice-call/` 带着源码，要自己装依赖和模型：
+
+```bash
+cd <项目根>\voice-call
+npm i
+```
+
+然后下载三个文件放进 `voice-call/models/`（`model.int8.onnx`、`tokens.txt`、`silero_vad.onnx`），
+来源和方法在 `voice-call/models/README.md`。
+
+装好后重启聊天核心，私聊页会出现通话按钮。通话需要 TTS（Breeze）先起着，不然只能听你说话。
+不装这个目录也不影响文字聊天——`dsh-webchat` 加载失败只会打一条 WARN。
+
+### 桌面端（可选）
+
+`desktop/` 是 Electron 壳，源码在仓库里，运行时（~350 MB）不在。跑起来：
+
+```bash
+npx electron@45.8.2 desktop
+```
+
+或者按原来的布局放一份 Electron 运行时到 `desktop/runtime/`，让
+`runtime/resources/app/index.cjs` 里写 `require('../../../main.cjs')`，双击运行。
+详细说明见 `desktop/使用说明.md`。
+
+手机控制台（4243 端口、扫码配对）是同一个程序里的一个页面，默认关闭。
 
 ### 其他插件（记忆 / 表情包 / 清理）
 

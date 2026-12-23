@@ -39,6 +39,45 @@ export function createStore(dataDir) {
    * 变了才拉。没有这个号，前端只能一直拉全量，手机一小时能吃掉两百多兆。
    */
   let rev = 0
+  // Keep recent edits in memory, keyed by stream revision. No second copy on disk.
+  const epoch = randomUUID()
+  const edits = [], listeners = new Set()
+  let signal = 0, notifyTimer = null
+  function wake() {
+    signal++
+    if(!listeners.size || notifyTimer)return
+    notifyTimer=setTimeout(()=>{
+      notifyTimer=null
+      for(const fn of [...listeners])fn()
+    },24)
+    notifyTimer.unref?.()
+  }
+  function changed(msg) {
+    rev++
+    edits.push({rev,msg})
+    if(edits.length>256)edits.shift()
+    wake()
+  }
+  const live = {
+    cursor(){return epoch+'.'+signal},
+    subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn)},
+    changes(cursor,after,allowed){
+      if(!cursor.startsWith(epoch+'.') || !Number.isSafeInteger(after) || after<0 || after>rev || rev-after>edits.length)return null
+      const touched=new Map()
+      for(const edit of edits){
+        if(edit.rev<=after)continue
+        const m=edit.msg
+        if(!m || m.secret || !allowed.includes(m.conv))continue
+        touched.set(m.seq,m)
+      }
+      const batch=Object.create(null)
+      for(const m of touched.values()){
+        const out=batch[m.conv] ||= []
+        out.push(audioMap[m.id]?{...m,audio:audioMap[m.id]}:{...m})
+      }
+      return batch
+    }
+  }
 
   function load() {
     messages = []
@@ -70,6 +109,8 @@ export function createStore(dataDir) {
       try {
         const raw = JSON.parse(readFileSync(statePath, 'utf8'))
         state = {
+          callEnds: raw?.callEnds || {},
+          voiceModes: raw?.voiceModes || {},
           whisperReads: raw?.whisperReads && typeof raw.whisperReads === 'object' ? raw.whisperReads : {},
           cursors: raw?.cursors && typeof raw.cursors === 'object' ? raw.cursors : {},
           sessions: raw?.sessions && typeof raw.sessions === 'object' ? raw.sessions : {},
@@ -97,6 +138,15 @@ export function createStore(dataDir) {
       state.whisperReads = {}
     }
 
+    state.callEnds ||= {}
+    state.voiceModes ||= {}
+    // On a crash there is no hangup receipt. Bound the duration by the last known message.
+    for(let i=messages.length-1;i>=0;i--){
+      const m=messages[i]
+      if(!m.callId)continue
+      if(!state.callEnds[m.callId])state.callEnds[m.callId]=m.at
+      m.callEnd=state.callEnds[m.callId]
+    }
     // 老版本没有 delivered 这个概念：把历史当成已送达，
     // 不然升级后每条老消息都会挂着"发送中"
     if (Object.keys(state.delivered).length === 0) {
@@ -110,16 +160,23 @@ export function createStore(dataDir) {
   }
 
   function saveState() {
+    wake()
     // 原子写：游标一天要重写上千次，撞上断电就是半截 JSON，读回来当空文件 → 全部失忆
     writeFileAtomic(statePath, `${JSON.stringify(state, null, 2)}\n`)
   }
 
-  function append({ conv, from, text, at = Date.now(), image = '', replyTo = 0, secret = false, to = '' }) {
+  function append({ conv, from, text, call, at = Date.now(), image = '', images = [], replyTo = 0, secret = false, to = '' }) {
     // text 可能是 undefined（调用方少传一个参数）。JSON.stringify 会把 undefined
     // 的字段整个丢掉，读回来就是 undefined，前端一 .slice 就崩 —— 这里兜住。
     const body = typeof text === 'string' ? text : ''
     const msg = { seq: nextSeq, id: randomUUID(), conv, from, text: body, at }
-    if (image) msg.image = image
+    // Keep image for old clients. One album has one seq, one reply and one recall.
+    if (call?.callId && conv.startsWith('dm:')) {
+      msg.callId=call.callId;msg.callStart=call.callStart
+      if(state.callEnds?.[call.callId])msg.callEnd=state.callEnds[call.callId]
+    }
+    if (images.length > 1) msg.images = images.slice()
+    if (images[0] || image) msg.image = images[0] || image
     if (replyTo) msg.replyTo = Number(replyTo)
     // 2026-12-06：角色之间的悄悄话。落库保留（后台能查），但前端和协调器都看不到。
     // to 是收信人的 roleId；只有她自己的 unseen 会带上这条。
@@ -133,7 +190,7 @@ export function createStore(dataDir) {
     }
     nextSeq++
     messages.push(msg)
-    rev += 1
+    changed(msg)
     return { msg, persisted: true, error: null }
   }
 
@@ -152,7 +209,7 @@ export function createStore(dataDir) {
     if (m.from !== 'user') return false // 只能撤自己发的
     m.text = ''
     m.recalled = true
-    rev += 1
+    changed(m)
     // 整个文件重写一遍（量不大，一天几百条）。
     // 必须原子：写一半断电就是这个群的全部历史没了。
     const body = messages.map((x) => JSON.stringify(x)).join('\n') + '\n'
@@ -163,7 +220,7 @@ export function createStore(dataDir) {
   function setAudio(msgId, fileName) {
     if (!msgId || !fileName) return
     audioMap[msgId] = fileName
-    rev += 1
+    changed(messages.find(m=>m.id===msgId))
     writeFileAtomic(join(dataDir, AUDIO_FILE), `${JSON.stringify(audioMap, null, 2)}\n`)
   }
 
@@ -285,8 +342,21 @@ export function createStore(dataDir) {
     },
     isLocked,
     /** 消息流的版本号。前端靠它判断要不要拉全量。 */
+    live,
+    finishCall(id,end){
+      const series=messages.filter(m=>m.callId===id)
+      if(!series.length)return
+      state.callEnds[id]=end
+      for(const m of series){m.callEnd=end;changed(m)}
+      saveState()
+    },
+    voiceMode(conv){return state.voiceModes?.[conv]||''},
+    markMode(conv,id){if(id)state.voiceModes[conv]=id;else delete state.voiceModes[conv]},
     revOf() {
       return rev
+    },
+    referencesImage(name) {
+      return messages.some(m => m.image === name || m.images?.includes(name))
     },
     get count() {
       return messages.length

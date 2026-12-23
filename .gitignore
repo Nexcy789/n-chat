@@ -10,6 +10,15 @@
 *.log
 *.jsonl
 
+# 桌面端：Electron 运行时（~360MB）和预览截图/视频不进仓库
+/desktop/runtime/
+/desktop/preview/
+/desktop/checks/
+
+# 语音通话：模型权重和依赖不进仓库，models/README.md 里写了怎么下
+/voice-call/models/*
+!/voice-call/models/README.md
+
 # 凭据与本地配置
 .env
 .env.*

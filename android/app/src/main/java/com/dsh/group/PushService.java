@@ -165,6 +165,7 @@ public class PushService extends Service {
                 if (seq > maxSeq) maxSeq = seq;
                 String from = m.optString("from", "");
                 if ("user".equals(from)) continue;   // 自己发的不用提醒
+                if (CallActivity.shows(m.optString("conv",""))) continue;
                 lastFrom = from;
                 String t = m.optString("text", "");
                 if (t.isEmpty() && m.has("image")) t = "[图片]";
@@ -189,9 +190,9 @@ public class PushService extends Service {
     }
 
     private String nameOf(String id) {
-        if ("ajing".equals(id)) return "角色一";
-        if ("yuejian".equals(id)) return "角色二";
-        if ("xiyan".equals(id)) return "角色三";
+        if ("role1".equals(id)) return "角色一";
+        if ("role2".equals(id)) return "角色二";
+        if ("role3".equals(id)) return "角色三";
         return "消息";
     }
 
@@ -242,7 +243,7 @@ public class PushService extends Service {
             String json = httpGet(base + "/api/avatars", 6000);
             if (json == null || json.isEmpty()) return;
             JSONObject j = new JSONObject(json);
-            for (String id : new String[]{"ajing", "yuejian", "xiyan", "group", "my"}) {
+            for (String id : new String[]{"role1", "role2", "role3", "group", "my"}) {
                 String name = j.optString(id, "");
                 if (name == null || name.isEmpty()) continue;
                 Bitmap raw = downloadBitmap(base + "/uploads/" + URLEncoder.encode(name, "UTF-8"));
@@ -288,9 +289,9 @@ public class PushService extends Service {
     private Bitmap drawFallback(String id) {
         int color;
         String ch;
-        if ("ajing".equals(id)) { color = 0xFF2D8F8F; ch = "鲸"; }
-        else if ("yuejian".equals(id)) { color = 0xFF8A7BD8; ch = "见"; }
-        else if ("xiyan".equals(id)) { color = 0xFFD88A5B; ch = "颜"; }
+        if ("role1".equals(id)) { color = 0xFF2D8F8F; ch = "鲸"; }
+        else if ("role2".equals(id)) { color = 0xFF8A7BD8; ch = "见"; }
+        else if ("role3".equals(id)) { color = 0xFFD88A5B; ch = "颜"; }
         else { color = 0xFF5B6EE1; ch = "群"; }
 
         int size = 144;

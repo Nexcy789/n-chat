@@ -38,8 +38,8 @@ android {
         applicationId = "com.dsh.group"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.3.0"
     }
 
     signingConfigs {
@@ -73,4 +73,10 @@ android {
         checkReleaseBuilds = false
         abortOnError = false
     }
+}
+
+// 通话（WebSocket）和扫码配对用的两个 jar，放在 app/libs 下，附各自 LICENSE
+dependencies {
+    implementation(files("libs/nv-websocket-client-2.14.jar"))
+    implementation(files("libs/zxing-core-3.5.3.jar"))
 }

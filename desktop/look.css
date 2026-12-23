@@ -1,0 +1,49 @@
+html[data-scheme]{--muted:var(--nc-muted);--line:var(--nc-edge);--accent:var(--nc-key);--mint:var(--nc-good)}
+body{background:var(--nc-nav);color:var(--nc-fg);color-scheme:inherit}
+nav,header{background:var(--nc-nav);border-color:var(--line)}
+nav button{color:var(--nc-muted)}
+nav button.active{background:var(--nc-focus);color:var(--accent)}nav button.active:before{background:var(--accent)}
+button,select,input,.service .actions button:not(.primary){color:var(--nc-fg);background:var(--nc-fill);border-color:var(--nc-edge)}
+button:hover,select:hover{background:var(--nc-focus)}button:focus-visible,select:focus,input:focus{outline-color:var(--accent)}
+button.primary,.primary:hover{color:white;background:var(--nc-button)}button.primary:hover{filter:brightness(1.08)}
+main{background:radial-gradient(710px 370px at 75% -180px,var(--nc-focus),transparent),var(--nc-bg)}
+section.surface,option,dialog{background:var(--nc-side);border-color:var(--line)}
+dialog{box-shadow:0 22px 80px #0003}
+.hero,#phone .host{background:linear-gradient(105deg,var(--nc-side),color-mix(in srgb,var(--nc-key) 17%,var(--nc-side)));border-color:var(--nc-edge)}
+.hero p,.event span,#last,.tip,#deviceCount,#remain,.event time,.plugin small,.plugin .version,.metric p,.actions small{color:var(--nc-muted)}
+.metric,.pairIntro{color:var(--nc-fg)}
+.eyebrow,.bigPhone,.pairIntro span,.tile:not(.voice,.paint),.toggle[aria-checked=true]+span{color:var(--nc-key)}
+.tile:not(.voice,.paint),.bigPhone,.pairIntro span{background:var(--nc-focus)}
+.tools{background:var(--nc-bg)}
+.ghost{color:var(--nc-muted)}
+.ghost,.link{background:none;border:0}
+.ghost:hover,.link:hover{background:var(--nc-focus)}
+.error,.conflict,.unknown,#phoneError{color:var(--nc-bad)}
+.wait,.warn,.partial{color:var(--nc-warn)}
+.join code{color:var(--nc-good)}
+#toast{background:var(--nc-fg);color:var(--nc-bg)}
+.tile.voice{color:var(--nc-good);background:color-mix(in srgb,var(--nc-good) 12%,transparent)}
+.tile.paint{color:var(--nc-warn);background:color-mix(in srgb,var(--nc-warn) 12%,transparent)}
+.toggle{background:var(--nc-strong)}
+.toggle[aria-checked=true]{background:var(--nc-button)}
+.toggle:after{box-shadow:0 1px 3px #0002}
+#prefs h1+p{margin-bottom:14px}
+.appearance{display:grid;grid-template-columns:1fr minmax(215px,33%);gap:18px;align-items:stretch;padding:22px 24px}
+.appearance h3{font-size:14px;margin:0 0 10px}
+.appearance .modes{display:flex;gap:4px;background:var(--nc-fill);border-radius:12px;border:1px solid var(--line);padding:4px;margin-bottom:17px;max-width:395px}
+.appearance button{flex:1;background:transparent;display:flex;justify-content:center;align-items:center;gap:7px;padding:8px 10px;border-color:transparent;color:var(--muted)}
+.appearance .icon{width:17px;height:17px}
+.appearance button[aria-pressed=true]{background:var(--nc-focus);border-color:var(--nc-ring);color:var(--accent);font-weight:600}
+.appearance button:hover{background:var(--nc-fill)}
+.tints{display:flex;gap:8px;max-width:420px}
+.tints button{border:1px solid var(--nc-edge);border-radius:11px}
+.tints i{width:17px;height:17px;border-radius:50%;background:#7c8cff}
+[data-color-choice=clay] i{background:#d98a63}[data-color-choice=plum] i{background:#c07be8}[data-color-choice=celadon] i{background:#77b898}
+.mini{padding:18px 19px;background:var(--nc-bg);border:1px solid var(--line);border-radius:15px;display:flex;flex-direction:column;align-items:flex-start;gap:12px;justify-content:center}
+.mini small{align-self:center;color:var(--nc-faint);letter-spacing:1px}
+.mini div{display:flex;align-items:center;gap:9px}
+.mini img{width:29px}
+.mini span,.mini em{background:var(--nc-card);color:var(--nc-fg);padding:7px 12px;border-radius:12px;border:1px solid var(--line);font-style:normal;font-size:13px}
+.mini em{align-self:flex-end;background:var(--nc-button);color:white}
+#prefs .groupHead{font-size:12px;font-weight:400;color:var(--nc-muted);margin-left:14px}
+@media(max-width:1090px){.appearance{grid-template-columns:1fr 230px;padding:18px}.appearance button{padding:7px}.setting{gap:10px}}

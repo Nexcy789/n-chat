@@ -39,7 +39,10 @@ DSH（DeepSeek Harness）上跑的多人群聊。每个角色一份独立人格�
 │  └─ web/index.html      前端（单文件，无构建）
 ├─ workspace/
 │  ├─ <角色>/AGENTS.md    人格
+│  ├─ <角色>/语音通话.md   通话专用提示词（可选）
 │  └─ refs/               参考图（画图插件用）
+├─ voice-call/            语音通话（可选）：hub / listen / ui / models
+├─ desktop/               Electron 桌面端（源码；runtime 不进仓库）
 ├─ android/               Android 工程
 └─ scripts/               启动 / 停止 / 打包
 ```
@@ -287,16 +290,29 @@ W = 0.4 × 情绪分 + 0.6 × 沉默分 + 0.02
 
 ### 7.2 画图
 
-豆包那条链路依赖本机客户端，插件不在本仓库。约定是：
+插件在 `plugins/dsh-doubao-painter`（fork 自 liangzz1998，多加了 `emitImages`），
+靠 CDP 驱动本机豆包客户端。约定是：
 
 - 参考图放 `workspace/refs/`，人格里写路径
-- 产物落在 `workspace/<角色>/` 下的图片目录
-- 出图后自动插进聊天（`collectPainted`），一轮只插一张
+- 产物落在 `workspace/<角色>/doubao-images/`
+- 出图后推 `__dshMediaEmit`，同时 `collectPainted` 扫目录兜底，一轮只插一张
 
 ### 7.3 视频与字幕
 
-同理，B 站相关的插件独立。约定是抽帧上限 9 张、默认拼成一张（3×3 / 3×2 / 3×1），
-插进聊天只取第一张。
+插件在 `plugins/dsh-bili`。`bili_video` 取标题/简介/字幕，`bili_frames` 从故事板抽帧。
+约定是抽帧上限 9 张、默认拼成一张（3×3 / 3×2 / 3×1），产物落启动目录的 `doubao-images/`，
+插进聊天只取第一张。字幕走本地 faster-whisper（B 站官方字幕接口已默认关）。
+
+### 7.4 语音通话
+
+整块在 `voice-call/`（可选）：`hub.cjs` 在 webchat 的 HTTP 服务上挂 `/api/voice-call` 的 WebSocket，
+只接受内网来源。客户端传来的麦克风音频交给 fork 出来的 `listen.cjs` 子进程做 VAD + SenseVoice 识别，
+识别文字走正常回复流程；回复经 Breeze 合成后回传播放。`coordinator.cjs` 负责断句和播放边界。
+
+- `speak()` 多了一个 `call` 参数：通话中的 DM 轮次走 `mode = 'call'`，第一轮注入
+  `workspace/<角色>/语音通话.md` 指南，后续轮只带 `[通话]` 标记，断开通话时收尾
+- `store.markMode(conv, callId)` 记当前是否在通话
+- webchat 加载失败会打 WARN 然后继续，不影响文字聊天
 
 ## 8. 前端与 App
 
@@ -330,6 +346,15 @@ W = 0.4 × 情绪分 + 0.6 × 沉默分 + 0.02
 - 保存到相册：`saveImage(name, b64)` → `MediaStore.Images` + `Pictures/NChat`
 - 设置页只在没存过地址时出现，地址存 `SharedPreferences` + `localStorage` 两份
 - 服务端地址由 `/api/state` 的 `hosts` 给（组网地址优先，其次局域网）
+- 语音通话：`CallActivity`（画中画）+ `CallService`（麦克风/媒体前台服务）+ `CallAudio`
+- 手机控制台：`ConsoleActivity` 扫码（`ScanActivity`，zxing）配对 4243 端口，默认只读
+- 多图：一条消息最多 9 张（`multiImageLimit`），列表里按 1:1 / 4:3 / 16:9 三档布局
+
+### 8.3 增量同步
+
+`/api/updates` 长轮询：带 `cursor` + `rev`，服务端把「自上一条之后的变化」当 `patch` 回给客户端。
+前端先发 `slim=1` 拿版本号，变了再拉全量 —— 手机走组网时能省掉每 1.6 秒一次全量快照。
+`/api/send-images` 一次发多张图；`quotedMessage` 给引用回复带原消息作者和摘要（最多 300 字符）。
 
 ## 9. 已知问题
 

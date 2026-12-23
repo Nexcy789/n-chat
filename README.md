@@ -2,7 +2,7 @@
 
 跑在 [DSH（DeepSeek Harness）](https://github.com/deepseek-ai/deepseek-harness) 上的多人群聊。
 几个角色住在一个群里，各自有人格、各自有情绪，谁接话由协调器掷骰决定，
-没人说话的时候由心跳决定要不要主动冒个泡。网页端和 Android 端共用同一份前端。
+没人说话的时候由心跳决定要不要主动冒个泡。网页、Android、Windows 桌面端共用同一份前端。
 
 不是客服机器人，也不是角色扮演脚本。写它的时候想解决的问题只有一个：
 **怎么让「几个住在电脑里的人」之间的对话不像轮询接口。**
@@ -21,17 +21,22 @@
 - **主动开口**：每日额度、静默时段、全局冷却三道闸，加「安静越久越想冒泡」的加成和轮空补偿
 - **悄悄话**：角色之间能私下传话，群里和私聊都看不到。连续三轮自动断开，不会无限对聊
 - **沉默**：主动开口时她可以选 `[沉默]`，这次就不说。你问她话的时候不能躲
+- **语音通话**：私聊里点通话按钮，你说话她回话，本机 TTS 出声（可选，要装 ASR 模型）
+- **多图 / 引用 / 实时同步**：一条消息最多 9 张图；右键引用；`/api/updates` 长轮询增量更新
 - **语音**：她自己决定哪句用语音，接本机 Breeze TTS
 - **图片**：原生 image block 直接投给模型，她真的能看图
-- **Android**：WebView 壳 + 后台轮询推送 + 保存到相册
+- **Android**：WebView 壳 + 后台轮询推送 + 语音通话 + 扫码配对的控制台
+- **桌面端**：Electron 壳，管服务、管扩展、看记录、开手机控制台
 
-## 三块东西
+## 几块东西
 
 | | 在哪 | 说明 |
 |---|---|---|
 | **协调器 + 情绪模型** | `plugins/dsh-webchat/lib/` | 谁接话、什么时候主动开口、七维怎么演化。整个项目最有意思的部分 |
-| **改造过的插件** | `plugins/` 下六个 | 从 DSH 社区的开源项目演化来的，出口换成网页 |
-| **Android 壳** | `android/` | 只有 WebView + 推送 + 保存图片，界面全在前端里。当壳用，自己改 |
+| **改造过的插件** | `plugins/` 下七个 | 从 DSH 社区的开源项目演化来的，出口换成网页 |
+| **语音通话** | `voice-call/` | 通话的 WebSocket 服务、断句、VAD/ASR、通话界面。可选，不装也能跑文字聊天 |
+| **Android 壳** | `android/` | WebView + 推送 + 通话画中画 + 扫码控制台，界面全在前端里。当壳用，自己改 |
+| **桌面端** | `desktop/` | Electron 壳：服务管理、语音通话小窗、手机控制台（4243 端口） |
 
 外加文档：
 
@@ -57,9 +62,10 @@ dsh plugin --profile group add "link:<项目根>/plugins/dsh-cover"
 dsh plugin --profile group add "link:<项目根>/plugins/dsh-skin-deepglass"
 dsh plugin --profile group add "link:<项目根>/plugins/dsh-bili"
 dsh plugin --profile group add "link:<项目根>/plugins/dsh-doubao-painter"
+dsh plugin --profile group add "link:<项目根>/plugins/dsh-compact-prompt"
 ```
 
-装完验证一下（应该打出六行 `# == dsh-xxx`）：
+装完验证一下（应该打出七行 `# == dsh-xxx`）：
 
 ```bash
 dsh --profile group --dump-config | findstr "== dsh-"
@@ -74,7 +80,7 @@ dsh --profile group --dump-config | findstr "== dsh-"
 
 ## 插件清单
 
-本仓库带六个，都是改造过的、能直接跑：
+本仓库带七个，都是改造过的、能直接跑：
 
 | 插件 | 干什么 | 需要外部工具 |
 |---|---|---|
@@ -84,6 +90,7 @@ dsh --profile group --dump-config | findstr "== dsh-"
 | `dsh-skin-deepglass` | 只注入 CSS 的深色玻璃皮肤 | 无 |
 | `dsh-bili` | 看 B 站：`bili_video` 取标题/简介/字幕，`bili_frames` 抽帧看画面 | faster-whisper（不装就没字幕，画面照看） |
 | `dsh-doubao-painter` | 画图：CDP 驱动本机豆包客户端，出无水印原图 | 豆包客户端 + Chromium 内核浏览器 |
+| `dsh-compact-prompt` | 压缩摘要改成中文角色向模板（默认是英文工程周报） | 无 |
 
 `dsh-bili` 和 `dsh-doubao-painter` 都跟 `dsh-webchat` 有约定：
 抽帧和画图的产物落 `doubao-images/`，出图后推 `__dshMediaEmit`，
@@ -104,6 +111,11 @@ dsh plugin --profile group add "github:ericenyan/dsh-yubagu"   # 去八股，eri
 上一版我试过换更强的模型来治这个毛病，效果确实好，账单直接翻倍；
 换了几个都没找到既便宜又老实的，最后还是退回 flash，用这个插件从外面卡住。
 
+**`ebbinghaus-memory` 请用 1.3.1 或更新。** 这个版本把会话的 `frozenText` / `transcript` 等状态
+落到 `dataDir/session-state/<sessionId>.json`，DSH 重启后还能读回来，system prompt 前缀不变，
+服务端的前缀缓存才打得中。老版本这些只在进程内存里，一重启记忆段就要重新渲染，
+首轮缓存命中率从 99% 掉到 5% 上下，账单能差一半。
+
 作者和许可逐条列在 [CREDITS.md](CREDITS.md)。那里面还有一节写清楚了
 「哪些 QQ 时代的插件没放进来、原作者是谁、改过什么」——想看这块的去那边。
 
@@ -112,6 +124,7 @@ dsh plugin --profile group add "github:ericenyan/dsh-yubagu"   # 去八股，eri
 | 工具 | 用途 | 不装会怎样 |
 |---|---|---|
 | [Breeze-TTS-2.cpp](https://github.com/HoppouAI/Breeze-TTS-2.cpp) + GGUF 权重 | 本机语音合成 | 语音用不了，文字聊天照常 |
+| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) + SenseVoice 模型 + silero VAD | 语音通话的语音识别 | 通话用不了，文字聊天照常 |
 | [Seed-VC](https://github.com/Plachtaa/seed-vc) | 音色转换 | 翻唱用不了 |
 | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) | 视频字幕 ASR | `bili_video` 只给标题简介，说不了视频内容 |
 | [FFmpeg](https://ffmpeg.org/) | 转码、取图片尺寸、裁水印 | 语音和原生图片块降级 |

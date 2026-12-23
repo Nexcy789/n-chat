@@ -87,6 +87,7 @@ function readBody(req, limit = 1024 * 512) {
 export function startServer(deps) {
   const { port, webRoot, audioDir, uploadDir, memeDir, convList, onUserMessage, onUpload, onRecall, onBackup, onAvatarGet, onAvatarSet, snapshot, messagesAfter, archive, log } = deps
 
+  const pendingUpdates=new Set()
   function serveStatic(req, res, pathname) {
     const rel = pathname === '/' ? '/index.html' : pathname
     // 只允许 webRoot 下的文件，挡掉 ../
@@ -122,15 +123,48 @@ export function startServer(deps) {
       }
 
       if (path === '/api/health') {
-        json(res, 200, { ok: true, at: Date.now() })
+        json(res, 200, { ok: true, at: Date.now(), multiImageLimit: 9, liveUpdates: !!deps.live, voiceCall: !!deps.calls, callHistory: !!deps.calls })
         return
       }
 
+      if (path === '/api/updates' && deps.live && typeof deps.slim === 'function') {
+        const cursor=url.searchParams.get('cursor') || ''
+        const since=Number(url.searchParams.get('rev') ?? '-1')
+        let unsubscribe, timer, closed=false
+        const cleanup=()=>{
+          if(closed)return
+          closed=true
+          if(timer)clearTimeout(timer)
+          unsubscribe?.()
+          res.off('close',cleanup)
+          pendingUpdates.delete(finish)
+        }
+        const finish=()=>{
+          if(closed)return
+          cleanup()
+          if(res.destroyed||res.writableEnded)return
+          try{
+            const patch=deps.live.changes(cursor,since,convList||['group'])
+            json(res,200,{...deps.slim(),liveCursor:deps.live.cursor(),since,patch,reset:patch===null})
+          }catch{json(res,500,{ok:false,error:'同步失败'})}
+        }
+        if(cursor!==deps.live.cursor()||pendingUpdates.size>=64){
+          if(pendingUpdates.size>=64)json(res,503,{ok:false})
+          else finish()
+        }else{
+          pendingUpdates.add(finish)
+          unsubscribe=deps.live.subscribe(finish)
+          res.once('close',cleanup)
+          timer=setTimeout(finish,14000)
+          timer.unref?.()
+        }
+        return
+      }
       if (path === '/api/state') {
         // ?slim=1：只回「消息流变了没」+ 锁 / 送达 / 情绪这几个轻字段，不带正文。
         // 前端每 1.6 秒问的是它；全量那份四个会话各 200 条，一百多 KB。
         if (url.searchParams.get('slim') === '1' && typeof deps.slim === 'function') {
-          json(res, 200, deps.slim())
+          json(res, 200, {...deps.slim(),liveCursor:deps.live?.cursor()})
           return
         }
         json(res, 200, snapshot())
@@ -257,7 +291,7 @@ export function startServer(deps) {
           json(res, 501, { ok: false, error: '这个实例没接上传' })
           return
         }
-        const body = await readBody(req, 16 * 1024 * 1024)
+        const body = await readBody(req, 16 * 1024 * 1024 + 65536)
         const dataUrl = typeof body.data === 'string' ? body.data : ''
         const name = typeof body.name === 'string' ? body.name : ''
         if (!dataUrl.startsWith('data:')) {
@@ -269,17 +303,30 @@ export function startServer(deps) {
         return
       }
 
-      if (path === '/api/send' && req.method === 'POST') {
+      if ((path === '/api/send' || path === '/api/send-images') && req.method === 'POST') {
         const body = await readBody(req)
         const conv = typeof body.conv === 'string' ? body.conv : 'group'
         const text = typeof body.text === 'string' ? body.text.trim() : ''
-        const image = typeof body.image === 'string' ? body.image : ''
+        // Dedicated batch endpoint prevents old hosts from silently accepting just the caption.
+        const batch = path === '/api/send-images' || body.images !== undefined
+        const images = batch ? body.images : body.image ? [body.image] : []
+        if (!Array.isArray(images) || (batch && !images.length) || images.length > 9 ||
+            images.some(f => typeof f !== 'string' || !/^img-[a-z0-9-]{1,90}\.(?:png|jpeg|jpg|webp|gif)$/i.test(f) ||
+                              !existsSync(join(uploadDir, f)))) {
+          json(res, 400, {ok:false,error:'图片已失效或不受支持，请重新选择（最多 9 张）'})
+          return
+        }
+        if (Array.isArray(convList) && convList.length && !convList.includes(conv)) {
+          json(res, 400, {ok:false,error:'找不到这个会话'})
+          return
+        }
+        const image = images[0] || ''
         const replyTo = Number(body.replyTo) || 0
         if (text === '' && image === '') {
           json(res, 400, { ok: false, error: '消息是空的' })
           return
         }
-        const result = await onUserMessage(conv, text, image, replyTo)
+        const result = await onUserMessage(conv, text, image, replyTo, images)
         json(res, result.ok ? 200 : 500, result)
         return
       }
@@ -401,6 +448,7 @@ export function startServer(deps) {
 
   // 绑 0.0.0.0：手机要通过组网 / 局域网 IP 连进来，只绑 127.0.0.1 连不上。
   // 暴露面靠组网工具自己控制（Tailscale 那类私有网段不是公网）。
+  deps.calls?.attach(server)
   const host = deps.host || '0.0.0.0'
   server.listen(port, host, () => {
     log(`网页聊天已就绪 http://${host === '0.0.0.0' ? '127.0.0.1' : host}:${port}/`)
@@ -414,6 +462,8 @@ export function startServer(deps) {
   return {
     close() {
       try {
+        for (const finish of [...pendingUpdates]) finish()
+        deps.calls?.close()
         server.close()
       } catch {
         /* 关不掉就算了，进程退的时候一起走 */

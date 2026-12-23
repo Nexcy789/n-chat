@@ -4,7 +4,7 @@
 
 ## 这个仓库是什么
 
-DSH（DeepSeek Harness）上的多人群聊框架。四个插件 + 一个 Android 壳 + 一份前端。
+DSH（DeepSeek Harness）上的多人群聊框架。七个插件 + 语音通话组件 + 桌面端 + Android 壳 + 一份前端。
 没有数据、没有人格、没有密钥——那些是使用者自己的。
 
 ## 你要做事的话
@@ -13,7 +13,7 @@ DSH（DeepSeek Harness）上的多人群聊框架。四个插件 + 一个 Androi
 
 1. 每一步都先设 `DSH_HOME=<项目根>/data`，漏了会把 profile 建到用户目录
 2. 插件用 `link:` 绝对路径装，装完**必须验证** `dsh <profile> --dump-config | findstr "== dsh-"`
-   打出六个插件名才算成。报 `cannot resolve profile bundle` 就
+   打出七个插件名才算成。报 `cannot resolve profile bundle` 就
    `dsh plugin --profile <p> install` 后重 `add` 一次；实在不行手写
    `profiles/<p>/package.json` 的 `dsh.profile.bundles`
 3. `<项目根>/data/profiles/<p>/cordis.patch.yml` 是 **YAML 数组**，新建出来内容是 `[]`。
@@ -36,6 +36,13 @@ DSH（DeepSeek Harness）上的多人群聊框架。四个插件 + 一个 Androi
 [docs/architecture.md](docs/architecture.md)。里面第 9 节列了已知问题和死代码，
 动之前先看。
 
+**语音通话**：`voice-call/`，`hub.cjs` 的 `roles` 集合和角色 id 对不上要改。
+`models/` 不随仓库走（`models/README.md` 写了从哪下）。
+
+**桌面端**：`desktop/` 是 Electron 壳，`runtime/`（~350 MB）不进仓库；`npx electron@45.8.2 desktop` 跑。
+
+**压缩摘要**：`plugins/dsh-compact-prompt`，拦 `llm/stream` 里的 `purpose: 'compaction'` 替换中文模板。
+
 ## 别做的事
 
 - 不要往仓库里写 `data/`、`workspace/`、`*.keystore`、`*.log`——`.gitignore` 挡着，别用 `-f` 绕过
@@ -48,6 +55,6 @@ DSH（DeepSeek Harness）上的多人群聊框架。四个插件 + 一个 Androi
 
 ## 许可
 
-MIT。四个插件分别演化自 DSH 社区的开源项目，来源和作者见 [CREDITS.md](CREDITS.md)。
-外部工具（Breeze / Seed-VC / faster-whisper）不在本仓库，各有自己的许可，
+MIT。七个插件分别演化自 DSH 社区的开源项目，来源和作者见 [CREDITS.md](CREDITS.md)。
+外部工具（Breeze / Seed-VC / faster-whisper / sherpa-onnx）不在本仓库，各有自己的许可，
 其中 Breeze 的模型权重不允许商用。

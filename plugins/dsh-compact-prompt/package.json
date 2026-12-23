@@ -1,0 +1,15 @@
+{
+  "name": "dsh-compact-prompt",
+  "version": "0.1.0",
+  "description": "把 DSH 的压缩摘要提示词从英文工程周报换成角色扮演向的中文摘要",
+  "license": "MIT",
+  "type": "module",
+  "main": "lib/index.js",
+  "files": [
+    "lib"
+  ],
+  "dshTarget": "0.2.1-rc.2",
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.2"
+  }
+}

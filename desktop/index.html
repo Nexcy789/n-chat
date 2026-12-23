@@ -1,0 +1,61 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>n-chat</title><link rel="stylesheet" href="surface.css"><link rel="stylesheet" href="desktop.css"><script src="appearance.js"></script><link rel="stylesheet" href="phone.css"><link rel="stylesheet" href="look.css"></head>
+<body><header><img src="brand.png" alt=""><b>n-chat</b><span id="title"></span></header>
+<nav id="rail" aria-label="桌面功能"></nav>
+<main id="chat"><section class="waiting"><img src="brand.png" alt=""><h1 id="waitTitle">正在连接聊天</h1><p id="waitText">正在检查电脑上的服务…</p><button data-jump="services">查看服务</button></section></main>
+<main id="services" hidden><article>
+ <div class="hero"><div><div class="eyebrow">N-CHAT　 /　 LOCAL</div><h1>服务管理</h1><p id="subtitle">正在确认各项服务…</p></div>
+ <div class="graphic"><svg viewBox="0 0 500 165" fill="none"><defs><linearGradient id="deep" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#7468ec" stop-opacity="0"/><stop offset="1" stop-color="#779dff" stop-opacity=".45"/></linearGradient></defs>
+ <circle cx="369" cy="74" r="63" fill="url(#deep)"/><circle cx="369" cy="74" r="77" stroke="#ffffff18"/>
+ <path d="M0 165 Q175 58 308 110 T530 75 V175 H0" fill="url(#deep)"/><path d="M0 165 Q124 98 300 133 T520 90 V170H0" fill="url(#deep)"/>
+ <path d="M62 161 Q212 72 330 117 T504 88" stroke="#a3f3ff44"/>
+ <path d="M240 52q6 21 19 22-15 3-19 20-4-18-19-20 14-1 19-22M445 20q2 8 9 9-7 1-9 10-2-8-9-10 7-1 9-9" fill="#e5f9ff"/><g fill="#b7cbff"><circle cx="178" cy="91" r="3"/><circle cx="311" cy="25" r="3"/><circle cx="380" cy="141" r="2"/><circle cx="269" cy="42" r="2"/></g></svg><img src="brand.png" alt=""></div></div>
+ <div class="bar"><h2>本机服务</h2><span class="grow"></span><span id="last"></span><button class="ghost" id="refresh">刷新</button><button class="primary" id="startAll">启动未运行项</button></div>
+ <section id="serviceRows" class="surface"></section>
+ <p class="tip">已连接的外部服务将保持运行。只有由桌面端启动的服务可以在这里停止或重启。</p>
+ <div class="bar"><h2>最近动态</h2><span class="grow"></span><button class="link" data-jump="events">所有记录　›</button></div>
+ <section id="recent" class="surface"></section>
+</article></main>
+<main id="plugins" hidden><article><h1>扩展</h1><p id="pluginSub">读取本机扩展…</p><section class="surface" id="extensions"></section><p class="tip">根据 group 配置和磁盘文件整理，显示安装情况。共享插件也可能被其他应用使用。</p></article></main>
+<main id="events" hidden><article><h1>运行记录</h1><p>查看服务启停、连接变化和常见错误。已过滤对话、密钥和原始命令行。</p>
+ <div class="bar tools"><select id="source"><option value="">所有服务</option><option value="core">聊天核心</option><option value="voice">语音合成</option><option value="paint">绘图浏览器</option><option value="app">管理器</option></select>
+ <select id="level"><option value="">所有级别</option><option value="info">信息</option><option value="warn">提醒</option><option value="error">错误</option></select>
+ <input placeholder="搜索事件" id="search" type="search"><span class="grow"></span><button id="pause">暂停</button><button id="download">导出全部</button></div>
+ <section id="history" class="surface"></section></article></main>
+<main id="prefs" hidden><article><h1>设置</h1><p>外观设置只在这台电脑上生效，手机可以跟随自己的系统切换。</p>
+<h2>外观</h2>
+<section class="surface">
+<div class="appearance"><div>
+<h3>显示模式</h3>
+<div class="modes">
+<button data-mode-choice="auto"><svg class="icon" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="3"/><path d="M8 21h8m-4-3v3"/></svg>跟随系统</button>
+<button data-mode-choice="light"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>浅色</button>
+<button data-mode-choice="dark"><svg class="icon" viewBox="0 0 24 24"><path d="M11 3a9 9 0 1 0 10 10A8 8 0 0 1 11 3Z"/></svg>深色</button></div>
+<h3>配色</h3><div class="tints"><button data-color-choice="night"><i></i>深蓝</button><button data-color-choice="clay"><i></i>陶土</button><button data-color-choice="plum"><i></i>暗紫</button><button data-color-choice="celadon"><i></i>青瓷</button></div></div>
+<div class="mini"><small>聊天预览</small><div><img src="brand.png" alt=""><span>一起去看海吗？</span></div><em>好呀，出发！</em></div></div>
+<div class="setting"><div class="grow"><strong>角色头像框</strong><p>只在私聊顶栏和角色资料页显示细线轮廓。</p></div><button id="haloToggle" class="toggle" role="switch" aria-label="角色头像框"></button></div>
+</section>
+<h2>聊天与数据</h2><section class="surface">
+<div class="setting"><div class="grow"><strong>我的头像</strong><p>点击聊天中的个人头像也可以更换。</p></div><button id="myFaceButton">更换头像</button></div>
+<div class="setting"><div class="grow"><strong>备份聊天记录</strong><p>将消息、会话索引和角色记忆副本保存到电脑。</p></div><button id="shellBackup">立即备份</button></div>
+<div class="setting"><div class="grow"><strong>网页聊天</strong><p id="localURL">本机服务</p></div><span class="status" id="localStatus">正在检查</span></div></section>
+ <h2>打开 n-chat 时自动启动</h2><section class="surface" id="auto"></section>
+ <h2>窗口与后台</h2><section class="surface" id="window"></section>
+ <h2>关于</h2><section class="surface">
+ <div class="setting"><img src="brand.png" width="52" alt=""><div class="grow"><strong>n-chat Desktop</strong><p id="ver">2.3</p></div><button id="open">打开程序目录</button></div>
+ <div class="setting"><div class="grow"><strong>退出桌面端</strong><p>保留运行中的服务，网页和手机仍可使用。</p></div><button id="exit">仅退出桌面端</button></div>
+ <div class="setting"><div class="grow"><strong>停止托管服务并退出</strong><p id="stopHint">外部启动的程序会保留。</p></div><button id="stopExit" disabled>停止并退出</button></div>
+ </section></article></main>
+<main id="phone" hidden><article>
+<div class="phoneTitle"><div><h1>手机连接</h1><p>在手机上查看电脑的服务状态。退出桌面端后，手机控制台会离线。</p></div><span id="phoneBadge"></span></div>
+<section id="phonePanel" class="surface"></section>
+<div id="enroll"></div><p id="phoneError" role="status"></p>
+<div class="bar"><h2>已配对设备</h2><span class="grow"></span><span id="deviceCount"></span></div>
+<section class="surface" id="deviceList"></section>
+<div class="bar"><h2>连接记录</h2></div>
+<section class="surface" id="phoneLog"></section>
+</article></main>
+<dialog><h2 id="question"></h2><p id="explain"></p><div class="bar"><span class="grow"></span><button id="cancel">取消</button><button id="confirm" class="primary">确认</button></div></dialog>
+<div id="toast" role="status" hidden></div><script src="desktop.js"></script><script src="phone.js"></script></body></html>

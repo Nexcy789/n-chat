@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; connect-src ws: wss:; worker-src 'self'">
+<title>n-chat · 语音通话</title><link rel="stylesheet" href="call.css">
+</head>
+<body>
+<main>
+<header><div class="network"><i></i><span id="elapsed">连接中</span></div><span class="drag"></span>
+<button id="speaker" title="关闭声音" aria-label="关闭声音"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="sound" d="M16 9q3 3 0 6m3-9q6 6 0 12"/><path class="quiet" d="m17 10 5 5m0-5-5 5"/></svg></button>
+<button id="min" aria-label="收起通话" title="收起通话"><svg viewBox="0 0 24 24"><path class="shrink" d="M8 4v4H4m12-4v4h4M8 20v-4H4m12 4v-4h4"/><path class="expand" d="M4 9V4h5m11 5V4h-5M4 15v5h5m11-5v5h-5"/></svg></button>
+<button id="prefs" title="通话设置" aria-label="通话设置"><svg viewBox="0 0 24 24"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15" cy="7" r="2.5"/><circle cx="9" cy="17" r="2.5"/></svg></button>
+</header>
+<section class="identity">
+ <div class="stars"></div>
+ <div id="portrait"><span id="fallback">鲸</span><img alt="" id="photo" hidden></div>
+ <div class="person"><h1 id="name"></h1><div id="status">正在连接…</div></div>
+ <div id="wave" aria-hidden="true"></div>
+</section>
+<div class="transcript" id="history" role="log" aria-label="本次通话字幕">
+ <div id="welcome">轻点麦克风开始说话<br>也可以在下方打字</div>
+</div>
+<div id="hint" role="status" hidden></div>
+<div class="controls">
+ <button id="mic" disabled><span><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v4m-4 0h8"/><path class="slash" d="M3 3l18 18"/></svg></span><b>开麦</b></button>
+ <button id="cut" disabled><span><svg viewBox="0 0 24 24"><path d="M3 10v4m4-7v10m4-13v16m4-12v8m4-6v4"/></svg></span><b>打断</b></button>
+ <button id="hang"><span><svg viewBox="0 0 24 24"><path d="M2 15v-2c1-7 19-7 20 0v2q0 1-1 1h-4q-1 0-1-1v-2q-4-1.5-8 0v2q0 1-1 1H3q-1 0-1-1Z" fill="currentColor"/></svg></span><b>挂断</b></button>
+</div>
+<form id="form"><input id="text" maxlength="1200" autocomplete="off" placeholder="打字说点什么…" aria-label="输入通话消息" disabled><button id="send" aria-label="发送" disabled><svg viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button></form>
+<aside hidden id="options">
+ <div class="line"><strong>通话设置</strong><button id="close">完成</button></div>
+ <label>说话时自动打断对方<input type="checkbox" id="overlap"></label>
+ <p>建议戴耳机时开启。默认对方说话时暂停收音，可点「打断」或直接发文字。</p>
+ <p>开麦后，声音通过当前聊天连接送到电脑识别，不保存录音。识别文字和打字内容会进入这段私聊。请只在可信网络中使用。</p>
+ <button id="retry">重新连接</button>
+</aside>
+</main>
+<script src="speaker.js"></script><script src="call.js"></script>
+</body></html>

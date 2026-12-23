@@ -11,7 +11,8 @@
 
 import { existsSync, mkdirSync, appendFileSync, readFileSync, writeFileSync, readdirSync, statSync, unlinkSync, rmSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
-import { join, resolve } from 'node:path'
+import { isAbsolute, join, resolve } from 'node:path'
+import { createRequire as callRequire } from 'node:module'
 import { randomUUID, createHash } from 'node:crypto'
 import { networkInterfaces } from 'node:os'
 
@@ -28,6 +29,18 @@ import { writeFileAtomic } from './fsx.mjs'
 
 const NAME = 'dsh-webchat'
 export const name = NAME
+
+/**
+ * 项目根目录。配置里的相对路径（data/webchat、workspace、backups）都按它算。
+ * 优先取环境变量 NCHAT_HOME，没有就退回进程的工作目录。
+ */
+const ROOT = resolve(String(process.env.NCHAT_HOME ?? '').trim() || process.cwd())
+
+/** 配置里的路径：绝对路径原样用，相对路径挂到 ROOT 下面。 */
+function asPath(value, fallback) {
+  const s = typeof value === 'string' && value.trim() !== '' ? value.trim() : fallback
+  return isAbsolute(s) ? s : join(ROOT, s)
+}
 
 /** 一轮回复的合并窗口：收到 assistant 消息后等这么久没新动静，就当作说完了。 */
 const MERGE_IDLE_MS = 1500
@@ -160,12 +173,11 @@ function normalizeConfig(raw) {
   return {
     enabled: cfg.enabled !== false,
     port: Number(cfg.port) || 4200,
-    dataDir: typeof cfg.dataDir === 'string' && cfg.dataDir !== '' ? cfg.dataDir : 'D:\\dsh-group\\data\\webchat',
-    workspaceRoot:
-      typeof cfg.workspaceRoot === 'string' && cfg.workspaceRoot !== ''
-        ? cfg.workspaceRoot
-        : 'D:\\dsh-group\\workspace',
+    dataDir: asPath(cfg.dataDir, 'data/webchat'),
+    workspaceRoot: asPath(cfg.workspaceRoot, 'workspace'),
     roles,
+    // 用户在投递内容里被叫成什么。填你自己的称呼（「他」「老板」「你」都行）
+    userName: typeof cfg.userName === 'string' && cfg.userName !== '' ? cfg.userName : '他',
     mentionBoost: Number(cfg.mentionBoost) || 0,
     maxConsecutive: Number(cfg.maxConsecutive) || 2,
     secondSpeakerChance: Number.isFinite(Number(cfg.secondSpeakerChance)) ? Number(cfg.secondSpeakerChance) : 0.2,
@@ -199,7 +211,7 @@ function normalizeConfig(raw) {
     missedBonusStep: Number.isFinite(Number(cfg.missedBonusStep)) ? Math.max(0, Number(cfg.missedBonusStep)) : 0.25,
     missedBonusMax: Number.isFinite(Number(cfg.missedBonusMax)) ? Math.max(0, Number(cfg.missedBonusMax)) : 3,
     heartbeatSec: Number(cfg.heartbeatSec) || 60,
-    backupDir: typeof cfg.backupDir === 'string' && cfg.backupDir !== '' ? cfg.backupDir : 'backups',
+    backupDir: asPath(cfg.backupDir, 'backups'),
     // 他发完一句会等一会儿看有没有下文。窗口内连着发的几条合成一批投给她，
     // 不然她说一句你回一句，像打乒乓。0 = 关掉，收到就投。
     mergeWindowMs: Number.isFinite(Number(cfg.mergeWindowMs)) ? Math.max(0, Number(cfg.mergeWindowMs)) : 4500,
@@ -244,17 +256,17 @@ function timeTag(at, now = Date.now()) {
   return `（${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${hm}）`
 }
 
-function renderLine(msg, rolesById, quoted = null) {
+function renderLine(msg, rolesById, quoted = null, userName = '他') {
   if (quoted) {
-    const excerpt = renderLine(quoted, rolesById).slice(0, 300).replace(/[\r\n]+/g, ' ')
-    return '【引用 ' + excerpt + '】' + renderLine(msg, rolesById)
+    const excerpt = renderLine(quoted, rolesById, null, userName).slice(0, 300).replace(/[\r\n]+/g, ' ')
+    return '【引用 ' + excerpt + '】' + renderLine(msg, rolesById, null, userName)
   }
   // 语音要标明：别的角色看到的是文字，不告诉她"这句是说的"，
   // 她会以为对方是打字回的，语气判断就会偏
-  const tag = msg.image ? '[发了一张图]' : (msg.audio ? '[语音]' : '')
+  const tag = msg.images?.length > 1 ? '[发了 ' + msg.images.length + ' 张图]' : msg.image ? '[发了一张图]' : (msg.audio ? '[语音]' : '')
   const body = [tag, msg.text].filter((x) => x !== '').join(' ')
   const when = timeTag(msg.at)
-  if (msg.from === 'user') return `大老爷${when}：${body}`
+  if (msg.from === 'user') return `${userName}${when}：${body}`
   const role = rolesById.get(msg.from)
   return `${role?.name ?? msg.from}${when}：${body}`
 }
@@ -293,7 +305,7 @@ function probeSize(ffprobe, file) {
     const out = execFileSync(ffprobe, [
       '-v', 'error', '-select_streams', 'v:0',
       '-show_entries', 'stream=width,height', '-of', 'csv=p=0:s=x', file,
-    ], { encoding: 'utf8', timeout: 15000 }).trim()
+    ], { encoding: 'utf8', timeout: 15000, windowsHide: true }).trim()
     const m = /^(\d+)x(\d+)$/.exec(out)
     if (!m) return null
     const width = Number(m[1])
@@ -313,7 +325,7 @@ function shrinkForModel(ffmpeg, srcPath, size) {
       '-y', '-v', 'error', '-i', srcPath,
       '-vf', `scale='min(${MAX_SIDE},iw)':'min(${MAX_SIDE},ih)':force_original_aspect_ratio=decrease`,
       '-q:v', '3', out,
-    ], { timeout: 30000 })
+    ], { timeout: 30000, windowsHide: true })
     if (!existsSync(out)) return null
     const buf = readFileSync(out)
     try {
@@ -420,7 +432,7 @@ function listHosts() {
         let kind = 'other'
         // 100.64.0.0/10 整个网段都是运营商级 NAT / 组网工具在用的，
         // 只认 100.64/100.65 的话换个网段就认不出来了。
-        if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(a.address)) kind = 'xedge'
+        if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(a.address)) kind = 'mesh'
         else if (/^(192\.168|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a.address)) kind = 'lan'
         if (kind === 'other') continue
         out.push({ kind, address: a.address, iface: name })
@@ -434,9 +446,11 @@ function listHosts() {
 
 function makeUserMessage(text, conv, extra = {}, imagePath = '', cfg = {}) {
   const content = []
-  if (imagePath) {
-    const block = makeImageBlock(imagePath, cfg)
+  const inputs = Array.isArray(imagePath) ? imagePath : (imagePath ? [imagePath] : [])
+  for (const file of inputs) {
+    const block = makeImageBlock(file, cfg)
     if (block) content.push(block)
+    else content.push({type:'text',text:'[其中一张图片读取失败，请勿猜测图片内容]'})
   }
   if (typeof text === 'string' && text !== '') content.push({ type: 'text', text })
   if (content.length === 0) content.push({ type: 'text', text: '（空消息）' })
@@ -575,6 +589,7 @@ export function apply(ctx, rawConfig) {
 
   /** 收尾：放锁 + 关看门狗，两件事必须一起做，不然就会出现假超时。 */
   function endTurn(turn) {
+    turn.call?.finish()
     store.release(turn.conv, turn.token)
     disarmGuard(turn.conv, turn.token)
   }
@@ -719,7 +734,9 @@ export function apply(ctx, rawConfig) {
         .filter((f) => f.startsWith('img-'))
         .map((f) => ({ f, t: statSync(join(uploadDir, f)).mtimeMs }))
         .sort((a, b) => b.t - a.t)
-      const drop = files.slice(KEEP_IMAGES)
+      // Pinned avatars and referenced images must survive later upload bursts.
+      const pins = new Set(Object.values(onAvatarGet()))
+      const drop = files.slice(KEEP_IMAGES).filter(f => !pins.has(f.f) && !store.referencesImage(f.f))
       for (const old of drop) {
         try {
           unlinkSync(join(uploadDir, old.f))
@@ -1019,7 +1036,7 @@ function moodBlock(conv, roleId) {
   }
 }
 
-async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq = 0) {
+async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq = 0, call = null) {
     const agent = await ensureAgent(conv, roleId)
     if (!agent || typeof agent.followup !== 'function') {
       writeLog('WARN', `投递失败：${conv}/${roleId} 没有可用的 agent`)
@@ -1048,7 +1065,7 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
 
     const peerNames = config.roles.filter((r) => r.id !== roleId).map((r) => r.name).join('、')
     const lines = backlog.map((m) => {
-      const line = renderLine(m, rolesById, store.quotedMessage(m))
+      const line = renderLine(m, rolesById, store.quotedMessage(m), config.userName)
       return m.secret && !onlySeq ? '【仅你可见的悄悄话，请勿在群里复述】' + line : line
     })
     let extra = ''
@@ -1107,7 +1124,7 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
           try {
             const groupTail = store.byConv('group', 12)
             if (groupTail.length > 0) {
-              const tail = groupTail.map((m) => renderLine(m, rolesById)).join('\n')
+              const tail = groupTail.map((m) => renderLine(m, rolesById, null, config.userName)).join('\n')
               header += `\n（刚才群里最后几句，仅供参考，不用每条都回应：\n${tail}）`
             }
           } catch {
@@ -1124,6 +1141,21 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
     const moodText = moodBlock(conv, roleId)
     if (moodText !== '') text = `${moodText}\n\n${text}`
 
+    const inCall = call?.active() && conv === 'dm:'+roleId
+    const playbackHint = typeof calls!=='undefined' && calls && conv==='dm:'+roleId ? calls.hint(conv) : ''
+    const previousMode = conv==='dm:'+roleId ? store.voiceMode?.(conv) : ''
+    if (inCall && previousMode!==call.callId) {
+      let guide=''
+      try {guide=readFileSync(join(cwdOf(roleId),'语音通话.md'),'utf8').trim().slice(0,900)}catch{}
+      text = (previousMode?'[上次通话结束]\n':'')+'[通话开始] 当前正在一对一语音通话。后续[通话]沿用本指南，直到[通话结束]。\n'+guide+'\n'+text
+    } else if(inCall){
+      // Keep quotes, sender and any new mood update. Omit the repeated private chat header.
+      text=(moodText?moodText+'\n':'')+'[通话] '+lines.join('\n')
+    } else if(previousMode){
+      text='[通话结束，恢复文字私聊]\n'+text
+    }
+    if(playbackHint)text=playbackHint+'\n'+text
+
     const lastSeq = backlog.length > 0 ? backlog[backlog.length - 1].seq : store.maxSeq(conv)
 
     lastActive = { conv, roleId }
@@ -1132,6 +1164,7 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
       conv,
       roleId,
       sessionId,
+      call: inCall ? call : null,
       texts: [],
       at: Date.now(),
       timer: null,
@@ -1140,26 +1173,17 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
     })
 
     try {
-      // 原生 image block 这条通道：实测 2026-11-24 13:xx 投递后会话卡住不再出 assistant 事件，
-      // 怀疑当前模型（deepseek-flash）不认 attachment block，宿主侧直接吞了。
-      // 先用 config.nativeImage 关着，等接上视觉模型或确认哪家认图再打开。
-      const nativeImg = config.nativeImage === true
-      const isRealImage = (m) => m && m.image && !String(m.image).startsWith('meme:')
-      // 两张来源都要看：
-      //   1. backlog 里的 —— 他发的图
-      //   2. 她自己最近发过的 —— 抽帧、画图插进消息流的那几张
-      // 第二条是 2026-11-27 补的。原来只扫 backlog，而她自己发的消息不在
-      // unseen 里（过滤了自己的输出），于是她抽的帧永远进不了她自己的上下文，
-      // 只能干说「我这边看不到画面」。
-      // 限 3 分钟：图刚出来那一两轮让她看一眼就够，别每轮都重复投。
-      const ownShot = nativeImg
-        ? store.byConv(conv, 8).reverse().find((m) => m.from === roleId && isRealImage(m) && Date.now() - m.at < 3 * 60_000)
+      const isRealImage = m => m && !m.recalled && m.image && !String(m.image).startsWith('meme:')
+      const lastImg = config.nativeImage === true
+        ? ([...backlog].reverse().find(isRealImage) ||
+          store.byConv(conv, 8).reverse().find(m => m.from === roleId && isRealImage(m) && Date.now() - m.at < 180000))
         : null
-      const lastImg = nativeImg
-        ? ([...backlog].reverse().find(isRealImage) || ownShot)
-        : null
-      const imgPath = lastImg ? join(uploadDir, lastImg.image) : ''
+      // Preserve the order of the latest album. Never fold away its other images.
+      const files = lastImg ? (lastImg.images?.length ? lastImg.images : [lastImg.image]) : []
+      const imgPath = files.slice(0, 9).map(name => join(uploadDir, name))
       agent.followup(makeUserMessage(text, conv, { roleId, reason, backlog: backlog.length }, imgPath, config))
+      if(inCall||previousMode)store.markMode(conv,inCall?call.callId:'')
+      if(playbackHint)calls.consumed(conv)
       // 真正送到模型手里了，前端那条「发送中」可以改成「已发送」
       if (onlySeq > 0) store.markWhisperRead(onlySeq)
       else {
@@ -1490,9 +1514,21 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
     const cap = turn.reason === 'all' ? 2 : segs.length
     if (segs.length > cap) {
       writeLog('INFO', `${turn.roleId} 说太多（${segs.length} 条），压到 ${cap} 条`)
-      segs.length = cap
+      // 2026-12-09 修：原来这里是 `segs.length = cap`，直接把后面的句子整段丢掉。
+      // 实测踩到：原文五句「收到… / 不过…不对劲。/ 厂商的锅… / 午睡… / 先别管 bug…」，
+      // 压到 2 条后只剩前两句，第三句往后全没了，前端看着像在句号处被腰斩。
+      // 现在把超出的部分合并进最后一条 —— 条数还是 cap，内容一个字不丢。
+      const head = segs.slice(0, cap - 1)
+      const tailText = segs.slice(cap - 1).map((s) => s.text).join('。')
+      segs.splice(0, segs.length, ...head, { text: tailText, voice: false })
     }
 
+    // In a call, keep a single transcript. The call endpoint streams speech and
+    // receives the playout cursor; ordinary typing delays and voice tags stay in chat.
+    if(turn.call && segs.length){
+      const spoken=normalBlocks.join('\n').replace(/\[语音\]/g,'').trim()
+      if(spoken)segs.splice(0,segs.length,{text:spoken,voice:false})
+    }
     let i = 0
     const pushNext = () => {
       if (i >= segs.length) {
@@ -1540,13 +1576,14 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
       }
       const seg = segs[i]
       const piece = seg.text
-      const { msg } = store.append({ conv: turn.conv, from: turn.roleId, text: piece })
+      const { msg } = store.append({ conv: turn.conv, from: turn.roleId, text: piece, call:turn.call })
       if (!msg) { endTurn(turn); return }
       // 第三个参数是「这算不算主动开口」。以前这里只传了角色 id，spontaneous
       // 永远是 false，__global.count 永远是 0 —— 每日额度（maxPerDay）就从来没生效过。
       // 另外只在第一段记一次：一段话切成三条，只该吃一次额度。
       mood.onSheSpoke(turn.roleId, Date.now(), spontaneousTurn && i === 0)
       store.setRead(turn.conv, msg.seq)
+      if(turn.call)turn.call.reply(piece)
       // 只有她标了 [语音] 的那句才配音，别的保持纯文字 —— 不该每条都念
       if (seg.voice) {
         const vt = setTimeout(() => {
@@ -1682,7 +1719,7 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
         if (lead !== '') {
           for (const seg of splitReply(lead)) {
             if (seg === '') continue
-            const r = store.append({ conv: turn.conv, from: turn.roleId, text: seg })
+            const r = store.append({ conv: turn.conv, from: turn.roleId, text: seg, call:turn.call })
             if (!r.persisted) return
           }
           // 发过就清空。不清的话每次工具调用都会把累积的全部正文再发一遍 ——
@@ -1695,7 +1732,7 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
       // 合并窗口：模型可能分几步吐，等它安静下来再算一整段
       if (turn.timer) clearTimeout(turn.timer)
       // 还在等工具结果就等久一点（图要 20-90 秒），否则照常 1.5 秒收尾
-      const wait = turn.pendingTool ? 90000 : MERGE_IDLE_MS
+      const wait = turn.pendingTool ? 90000 : (turn.call ? 260 : MERGE_IDLE_MS)
       turn.timer = setTimeout(() => flushTurn(sessionId), wait)
       if (typeof turn.timer.unref === 'function') turn.timer.unref()
     } catch (err) {
@@ -1764,8 +1801,8 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
    * 收到一条：先落库（界面立刻能看到），再压一个窗口看她还有没有下文。
    * 窗口到了才真正投给他 —— 一次投一批，不是一句一投。
    */
-  async function onUserMessage(conv, text, image = '', replyTo = 0) {
-    const { msg, persisted, error } = store.append({ conv, from: 'user', text, image, replyTo })
+  async function onUserMessage(conv, text, image = '', replyTo = 0, images = [], call = null) {
+    const { msg, persisted, error } = store.append({ conv, from: 'user', text, image, replyTo, images, call })
     if (!persisted) {
       writeLog('ERROR', '消息落盘失败：' + error)
       return { ok: false, error: '未能保存消息，请检查电脑存储后重试' }
@@ -1800,7 +1837,8 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
       /* 判不出来就算了，别挡着收消息 */
     }
 
-    const win = config.mergeWindowMs
+    // Speech is already segmented by VAD. Keep the configured merge window for chat.
+    const win = call ? 70 : config.mergeWindowMs
     if (win <= 0) return deliverBatch(conv, text, image, 1)
 
     let slot = mergeBuf.get(conv)
@@ -1808,6 +1846,7 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
       slot = { lastText: '', lastImage: '', count: 0, seqs: [], items: [], timer: null }
       mergeBuf.set(conv, slot)
     }
+    if (call) slot.call = call
     slot.count += 1
     slot.seqs.push(msg.seq)
     // 留一份「这一批都说了什么」。撤回时要把 lastText 回退到剩下最后一条 ——
@@ -1820,15 +1859,17 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
       const cur2 = mergeBuf.get(conv)
       mergeBuf.delete(conv)
       if (!cur2) return
-      void deliverBatch(conv, cur2.lastText, cur2.lastImage, cur2.count)
+      void deliverBatch(conv, cur2.lastText, cur2.lastImage, cur2.count, cur2.call).then(result=>{
+        if(!result?.ok||result.silent)cur2.call?.fail()
+      }).catch(()=>{cur2.call?.fail();writeLog('WARN','消息投递失败，请检查会话')})
     }, win)
     if (typeof slot.timer.unref === 'function') slot.timer.unref()
 
-    return { ok: true, queued: true, waitMs: win, count: slot.count }
+    return { ok: true, queued: true, waitMs: win, count: slot.count, message: msg }
   }
 
   /** 真正的投递：协调器决策 + 投给选中的角色。 */
-  async function deliverBatch(conv, text, image, count) {
+  async function deliverBatch(conv, text, image, count, call = null) {
     if (store.isLocked(conv)) {
       writeLog('WARN', `${conv} 还在跑，这批等着（${count} 条）`)
       // 等锁松开再投，别把话吞了
@@ -1844,9 +1885,14 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
     const tailSeq = store.maxSeq(conv)
 
     if (decision.silent) {
-      // 本轮静默只更新前端送达状态，未读内容留给下次投递。
-      writeLog('INFO', `${conv} 这轮不回了：${decision.why}`)
-      // 处理过了，不是卡在半路 —— 前端不该一直挂「发送中」
+      // 2026-12-08 改：原来这里会把**所有人**的游标推到 tailSeq，等于替她们
+      // 「读过」这条 —— 但她其实没收到。用户报的「信息没补全」就是这个：
+      // 掷骰没中的那几轮，那句话在她们记忆里根本不存在，下次开口也接不上。
+      //
+      // 现在只标 delivered（前端不用一直挂「发送中」），游标留着。
+      // 下一次任何一个人开口，会把这条一起补进 backlog ——
+      // 上限有 MAX_BACKLOG=80 兜着，不会无限堆。
+      writeLog('INFO', `${conv} 这轮不回了：${decision.why}（游标不推进，下次补）`)
       store.setDelivered(conv, tailSeq)
       return { ok: true, silent: true, why: decision.why }
     }
@@ -1882,7 +1928,7 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
           myToken = t2
           armGuard(conv, myToken)
         }
-        const ok = await speak(conv, s.roleId, s.reason, 'reply', myToken)
+        const ok = await speak(conv, s.roleId, s.reason, 'reply', myToken, 0, call)
         if (!ok) {
           // 谁失败都得把锁还回去。原来这里写的是 `!ok && first` —— 第二个人失败时
           // 没人还锁，整个群卡在「正在输入」，要等六分钟看门狗来摘（文档 10.7）。
@@ -2331,7 +2377,15 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
   /* ── 起服务 ─────────────────────────────────────────────────── */
 
   const webRoot = join(import.meta.dirname, '..', 'web')
+  // Calls only take their own DM turns. Missing voice files must not prevent text chat.
+  let calls = null
+  try {
+    const makeHub = callRequire(import.meta.url)(resolve(import.meta.dirname,'../../../voice-call/hub.cjs'))
+    calls = makeHub({uploadDir,avatars:onAvatarGet,finishCall:store.finishCall,
+      submit:(conv,text,call)=>onUserMessage(conv,text,'',0,[],call)})
+  } catch { writeLog('WARN','语音通话组件未加载，仍可使用文字聊天') }
   const server = startServer({
+    calls,
     port: config.port,
     webRoot,
     audioDir: join(config.dataDir, 'audio'),
@@ -2345,7 +2399,7 @@ async function speak(conv, roleId, reason, mode = 'reply', token = '', onlySeq =
     convList: convs().map((c) => c.id),
     onUserMessage,
     snapshot,
-    slim: slimSnapshot,
+    slim: slimSnapshot, live: store.live,
     messagesAfter,
     archive: archiveAll,
     log: (m) => writeLog('INFO', m),

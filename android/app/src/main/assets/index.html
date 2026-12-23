@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0e14">
 <title>群聊</title>
+<meta name="nchat-ui-21-r4.1-call22-v23" content="2.1">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 
@@ -662,9 +663,6 @@ body::before{
 /* 首次启动：数据没摆好之前别露出来，避免先闪一版再跳 */
 html.boot #msgs{opacity:0}
 
-/* 新消息入场：只给真的新到的那些做 */
-.row.fresh{animation:rowIn .28s cubic-bezier(.22,.61,.36,1)}
-@keyframes rowIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 
 /* 不支持毛玻璃就退回实色，别糊成一团 */
 @supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){
@@ -753,6 +751,331 @@ html.boot #msgs{opacity:0}
 .conv .nm .tag{flex:0 0 auto}
 #settings h3,#dialog .dt{text-wrap:balance}
 
+/* n-chat 2 ・ shared chat surface */
+html[data-palette="night"][data-scheme="dark"]{
+ --bg:#0e111c; --panel:#151927; --panel-solid:#161b2b; --panel-2:#1f2539;
+ --glass:#181d2c; --accent:#a5afff; --accent-2:#747feb; --me:#696add; --me-2:#5459be;
+ --bub:#1c2232; --bub-line:#ffffff09; --dim:#9ea9c4; --dimmer:#838da8;--line:#ffffff0f;
+ --accent-soft:#7c88ff22; --accent-line:#8d98ff50;--accent-glow:#8995ff24
+}
+body{font-family:"Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif}
+#side{background:var(--panel-solid);isolation:isolate}
+#side header{padding:25px 21px 18px;font-size:21px;letter-spacing:.8px;line-height:1.5}
+.presence{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:12px;font-weight:400;letter-spacing:0}
+.presence:after{content:"在线"}.presence:has(.slow):after{content:"延迟高"}.presence:has(.bad):after{content:"离线"}
+#side header .dot{background:#68dbc0;box-shadow:0 0 0 3px #56dfb414;width:7px;height:7px}
+#convs{padding:0 12px 14px}
+.conv{padding:13px 12px;border-radius:15px;position:relative;border:1px solid transparent;margin-bottom:4px;gap:12px}
+.conv.on{background:var(--accent-soft);border-color:var(--accent-line)}
+.conv .nm{font-weight:600}
+.conv .nm time{margin-left:auto;font-size:11px;font-weight:400;color:var(--dimmer);white-space:nowrap}
+.conv .nm .label{min-width:0;text-overflow:ellipsis;overflow:hidden}
+.conv .nm .tag{font-size:10px;padding:0 5px;border-radius:4px}
+.conv .pv{font-size:12.5px;line-height:1.6;color:var(--dim)}
+.ava,.av{box-shadow:none;overflow:hidden}
+.ava{width:46px;height:46px;flex:0 0 46px;border-radius:16px}
+.ava.g,.sp-ava{background:transparent}
+.ava .portrait,.av .portrait,.sp-ava .portrait{width:100%;height:100%;display:block}
+.ava.a,.av.av-role1{background:linear-gradient(140deg,#75dbd4,#287da4)}
+.ava.y,.av.av-role2{background:linear-gradient(140deg,#b7abff,#7464ce)}
+.ava.x,.av.av-role3{background:linear-gradient(140deg,#ffcb91,#ce734d)}
+#sideFoot{position:relative;flex:0 0 auto;display:grid;align-items:end;padding:0 16px 18px;min-height:90px;height:clamp(110px,23vh,235px)}
+#seascape{position:absolute;width:100%;left:0;bottom:0;pointer-events:none;z-index:-1}
+html[data-scheme="light"] #seascape{opacity:.62}
+#feel{color:var(--text);background:var(--glass-strong);border:1px solid var(--line-strong);cursor:pointer;display:flex;align-items:center;padding:13px 14px;gap:10px;font:inherit;font-size:13px;border-radius:14px;backdrop-filter:blur(16px)}
+#feel:hover{border-color:var(--accent-line)}
+#feel svg{width:20px;color:var(--accent)}
+#feel span{margin-left:auto;font-size:16px;color:var(--dim)}
+#chatHead .s{margin-top:4px;letter-spacing:.08px}#chatHead .t{cursor:pointer}
+#headGear,#headSearch{cursor:pointer;color:var(--dim);display:grid;place-items:center;width:32px;height:32px;border-radius:10px}
+#headGear:hover,#headSearch:hover{background:var(--pill);color:var(--accent)}
+#headSearch{order:2}#headGear{order:3}
+#chatHead #headAva{cursor:pointer}
+#inputWrap{column-gap:8px;border-radius:21px;padding:10px 14px 11px 17px;box-shadow:0 6px 30px #080a1714;border-color:var(--line-strong)}
+#inputWrap:focus-within{border-color:var(--accent-line);box-shadow:0 0 0 3px var(--accent-soft)}
+#send{width:38px;height:38px;flex-basis:38px;border-radius:13px;background:linear-gradient(130deg,var(--accent-2),var(--me));box-shadow:none}
+#send:hover{filter:brightness(1.14)}
+.tool{border:0;background:var(--pill);color:var(--dim);border-radius:11px}
+.tool:hover{background:var(--accent-soft);color:var(--accent)}
+#sendHint{font-size:11px;color:var(--dimmer);position:absolute;bottom:19px;right:68px;pointer-events:none}
+.row .who{font-size:12px;color:var(--dim)}
+.row .av{border-radius:14px}
+.row.me .bub{box-shadow:0 4px 16px #17133917}
+.row.mine .who{color:var(--dim)}
+.row .bub{line-height:1.65;letter-spacing:.14px}
+.quote{cursor:pointer}
+#earlier{display:block;margin:14px auto 16px;color:var(--accent);background:var(--accent-soft);border:0;border-radius:10px;padding:7px 16px;cursor:pointer}
+.historyHit .bub{outline:2px solid var(--accent)}
+@media(min-width:761px){
+ #side{width:clamp(258px,23vw,310px);flex-basis:clamp(258px,23vw,310px)}
+ #chatHead{height:74px;padding:0 25px;gap:12px}
+ #chatHead #headAva{height:40px!important;width:40px!important;flex-basis:40px!important;border-radius:14px!important}
+ #topbar{background:var(--glass-strong)}
+ #msgs{padding-left:max(32px,calc(50% - 460px));padding-right:max(32px,calc(50% - 460px))}
+ #composer{padding-left:max(24px,calc(50% - 465px));padding-right:max(24px,calc(50% - 465px));padding-bottom:20px}
+ #inputWrap{padding:12px 14px 13px 18px}
+ #input{padding-top:6px;min-height:36px}
+ .row{gap:12px;margin-bottom:18px}.row.same{margin-top:-12px}.row .bub{padding:9px 15px}
+ .timediv{margin:21px 0}
+ #actions .sheet{margin:auto;border-radius:19px;max-width:340px}
+ #settings.on{justify-content:flex-end;align-items:stretch}
+ #settings .sheet{height:100%;max-height:100%;max-width:440px;border-radius:18px 0 0 18px}
+}
+@media(max-height:620px){#sideFoot{min-height:0;height:auto}#seascape{display:none}}
+@media(max-width:760px){#sendHint{display:none}#chatHead{gap:9px}#headGear,#headSearch{width:30px}#sideFoot{padding-bottom:calc(18px + var(--nav-inset,0px))}}
+
+#side header{padding-top:calc(22px + var(--status-inset,0px))}
+#seascape{max-height:calc(100vh - 395px)}
+@media(max-height:580px){#seascape{display:none}}
+@media(min-width:761px){#settings.on .sheet{max-height:100vh;border-bottom:0}}
+
+#mobileConsole{flex:none;display:flex;align-items:center;gap:12px;text-align:left;margin:0 13px 10px;border:1px solid var(--line);border-radius:14px;padding:13px 15px;background:var(--accent-soft);color:var(--accent);font:600 14px/1.5 inherit;font-family:inherit;font-size:14px;cursor:pointer}
+#mobileConsole span{margin-left:auto;font-size:18px}#mobileConsole:active{opacity:.8}
+/* n-chat 2.1 · shared palette for the shell, chat and Android bundle */
+:root{--nc-bg:#0e111c;--nc-side:#161b2b;--nc-nav:#10131f;--nc-card:#1c2233;--nc-fg:#edf0fc;--nc-muted:#a2aec9;--nc-faint:#838eac;--nc-edge:#ffffff10;--nc-strong:#ffffff1c;--nc-fill:#ffffff0a;--nc-key:#a8b2ff;--nc-button:#636bdc;--nc-good:#63dabc;--nc-warn:#f5b07c;--nc-bad:#ff9ba8;color-scheme:dark}
+:root[data-scheme=light]{--nc-bg:#f4f6fb;--nc-side:#fff;--nc-nav:#eef1f8;--nc-card:#fff;--nc-fg:#192034;--nc-muted:#566480;--nc-faint:#748099;--nc-edge:#17214112;--nc-strong:#17214122;--nc-fill:#23375b0b;--nc-key:#495ecd;--nc-button:#5366d7;--nc-good:#087d68;--nc-warn:#a65219;--nc-bad:#bc364a;color-scheme:light}
+:root[data-palette=clay][data-scheme=dark]{--nc-bg:#17120f;--nc-side:#211a17;--nc-nav:#191311;--nc-card:#2b211d;--nc-key:#efac83;--nc-fg:#f8ede6;--nc-muted:#c7afa3;--nc-faint:#ad9186;--nc-button:#a75a33}
+:root[data-palette=clay][data-scheme=light]{--nc-bg:#fcf6f1;--nc-side:#fffcf9;--nc-nav:#f6ebe3;--nc-card:#fffdfb;--nc-key:#a14b26;--nc-fg:#342019;--nc-muted:#805f51;--nc-faint:#967564;--nc-button:#ac522c}
+:root[data-palette=plum][data-scheme=dark]{--nc-bg:#15101d;--nc-side:#20182a;--nc-nav:#181221;--nc-card:#281f34;--nc-key:#d798ff;--nc-fg:#f3eafa;--nc-muted:#c4adcf;--nc-faint:#a289b1;--nc-button:#8748b7}
+:root[data-palette=plum][data-scheme=light]{--nc-bg:#faf5fd;--nc-side:#fffcff;--nc-nav:#f0e9f8;--nc-card:#fff;--nc-key:#8642a9;--nc-fg:#301c40;--nc-muted:#715984;--nc-faint:#897494;--nc-button:#8b4cb0}
+:root[data-palette=celadon][data-scheme=dark]{--nc-bg:#0e1816;--nc-side:#152421;--nc-nav:#101d19;--nc-card:#1c2d29;--nc-fg:#e6f5ef;--nc-key:#91d2b4;--nc-muted:#a1c4b6;--nc-faint:#81a395;--nc-button:#347563}
+:root[data-palette=celadon][data-scheme=light]{--nc-bg:#f2f8f5;--nc-side:#fbfefc;--nc-nav:#e5f0eb;--nc-card:#fff;--nc-fg:#18362e;--nc-key:#216e57;--nc-muted:#4d7367;--nc-faint:#65867a;--nc-button:#347663}
+:root{--nc-focus:color-mix(in srgb,var(--nc-key) 13%,transparent);--nc-ring:color-mix(in srgb,var(--nc-key) 34%,transparent);--nc-glass:color-mix(in srgb,var(--nc-side) 91%,transparent)}
+html[data-scheme][data-palette],html[data-scheme][data-palette] body{
+ --bg:var(--nc-bg);--panel-solid:var(--nc-side);--panel:var(--nc-side);--text:var(--nc-fg);--dim:var(--nc-muted);--dimmer:var(--nc-faint);--accent:var(--nc-key);--accent-soft:var(--nc-focus);--accent-line:var(--nc-ring);
+ --line:var(--nc-edge);--line-strong:var(--nc-strong);--glass:var(--nc-glass);--glass-strong:var(--nc-glass);--bub:var(--nc-card);--pill:var(--nc-fill);--panel-2:var(--nc-card);--me:var(--nc-button);--me-2:color-mix(in srgb,var(--nc-button),#2d2847 18%);--accent-2:var(--nc-button)
+}
+#app{isolation:isolate;height:calc(100% - var(--ime-lift,0px))}
+#side,#main,#profilePane{min-height:0}
+#main{isolation:isolate}
+#roomArt{position:absolute;pointer-events:none;inset:0;z-index:-1;opacity:0;overflow:hidden;transition:opacity .35s ease;background:radial-gradient(ellipse at 100% 10%,color-mix(in srgb,var(--role) 12%,transparent),transparent 57%),radial-gradient(ellipse at 0% 100%,color-mix(in srgb,var(--deep) 9%,transparent),transparent 62%)}
+#main.immersed #roomArt{opacity:1}
+#roomArt .roomScene{position:absolute;inset-inline:0;bottom:clamp(76px,calc(var(--comp-h) - 36px),27%);color:var(--role);opacity:.13}
+#roomArt .roleScene{display:block;margin-left:auto;width:min(100%,105vh,clamp(320px,65%,690px));height:auto;aspect-ratio:320/165;transform:translateX(5%)}
+#roomArt .roomWater{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+html[data-scheme=light] #roomArt .roomScene{opacity:.23;color:var(--deep)}
+#topbar{background:linear-gradient(to bottom,var(--bg) 0%,var(--bg) var(--status-inset,0px),color-mix(in srgb,var(--bg) 84%,transparent) 42%,color-mix(in srgb,var(--bg) 58%,transparent) 100%);-webkit-backdrop-filter:blur(20px) saturate(158%);backdrop-filter:blur(20px) saturate(158%)}
+.callSummary{margin:14px auto;border:1px solid var(--line);color:var(--text);display:flex;align-items:center;gap:9px;padding:10px 14px;font:inherit;background:var(--glass-strong);border-radius:16px;cursor:pointer;max-width:100%;box-shadow:0 2px 12px #1015250a}
+.callSummary svg{color:var(--accent);width:17px}
+.callSummary b{font-weight:550}.callSummary span{font-size:14px;font-variant-numeric:tabular-nums}
+.callSummary small{color:var(--dim);margin-left:6px}.callSummary i{font:18px/1 sans-serif;transform:translateY(-2px);color:var(--dim)}
+.callSummary[aria-expanded=true] i{transform:rotate(180deg) translateY(-2px)}
+.callSummary:hover{border-color:var(--accent-line)}
+#msgs .row[hidden],#msgs .timediv[hidden]{display:none!important}
+#side header{gap:10px;padding:calc(19px + var(--status-inset,0px)) 19px 15px;flex:none}#side .presence{margin-left:auto}
+#appSettings,#headGear,#headSearch,#prevHit,#nextHit{border:0;cursor:pointer;width:34px;height:34px;flex:none;display:grid;place-items:center;background:none;color:var(--dim);border-radius:10px}
+#appSettings[hidden],[hidden]{display:none!important}
+#appSettings:hover,#prevHit:hover,#nextHit:hover,#headGear[aria-expanded=true]{background:var(--accent-soft);color:var(--accent)}
+.uiIcon{width:20px;height:20px;flex:none}
+#chatHead .head-main{cursor:pointer}#chatHead .t{font-size:17px}
+#headSearch{order:1}#headGear{order:2}
+#chatHead .s{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#main.immersed #headSub{color:color-mix(in srgb,var(--text) 24%,var(--role))}
+html[data-scheme=light] #main.immersed #headSub{color:var(--deep)}
+#msgs{scroll-padding:calc(var(--top-h) + 12px) 0 calc(var(--comp-h) + 12px)}
+#inputWrap{
+ --shine:#ffffff0f;--lip:#ffffff17;--tint:var(--nc-key);--density:58%;
+ --depth:0 8px 28px #080c2312,inset 0 1px var(--lip);
+ background:var(--nc-side);box-shadow:var(--depth)
+}
+#main.immersed #inputWrap{--tint:var(--role)}
+html[data-scheme=light] #inputWrap{--shine:#ffffff5e;--lip:#ffffffc7;--density:68%}
+@supports ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){
+ #inputWrap{
+  background:linear-gradient(120deg,var(--shine),transparent 44%,color-mix(in srgb,var(--tint) 5%,transparent)),color-mix(in srgb,var(--nc-side) var(--density),transparent);
+  -webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);
+  border-color:color-mix(in srgb,var(--nc-fg) 15%,transparent)
+ }
+}
+#send{background:var(--nc-button)}
+#inputWrap:focus-within{box-shadow:var(--depth),0 0 0 3px var(--accent-soft);border-color:var(--accent-line)}
+/* Animate only new rows, with no delay to message insertion or history. */
+.row.flightCopy{pointer-events:none;position:fixed;z-index:25;transform-origin:left top;margin:0!important;display:block;will-change:transform}
+.flightCopy .bub{width:100%;height:100%;overflow-wrap:anywhere;word-break:break-word}
+@media (prefers-reduced-motion:no-preference){
+ .row.landing .sendtag{animation:receiptArrives .16s .28s ease-out backwards}
+ .row.landing:not(.same) .av,.row.landing .who{animation:faceArrives .21s ease-out backwards}
+ .row.fresh{animation:none;--side-offset:-6px;--entry-time:320ms}
+ .row.fresh.me{--side-offset:7px;--entry-time:255ms}
+ .row.fresh .b{transform-origin:left 22px;animation:bubbleArrives var(--entry-time) cubic-bezier(.18,.88,.32,1) var(--lag,0ms) backwards}
+ .row.fresh.me .b{transform-origin:right bottom}
+ .row.fresh:not(.same) .av{animation:faceArrives .24s ease-out var(--lag,0ms) backwards}
+ .row.fresh .sendtag{animation:receiptArrives .18s ease-out calc(var(--lag,0ms) + .12s) backwards}
+ #replyBar.on,.typingRow,#atMenu.on{animation:softLift .18s ease-out}
+ #send svg{transition:transform .2s cubic-bezier(.16,.8,.3,1)}
+ #send:active svg{transform:translate(2px,-2px) scale(.9)}
+
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference){
+ #send:not(:disabled):hover svg{transform:translate(1.5px,-1.5px) rotate(4deg)}
+}
+@keyframes bubbleArrives{
+ from{opacity:0;transform:translate(var(--side-offset),12px) scale(.94)}
+ 62%{opacity:1;transform:translate(0,-1px) scale(1.006)}
+ to{opacity:1;transform:none}
+}
+@keyframes faceArrives{from{opacity:0;transform:translateY(4px) scale(.89)}to{opacity:1;transform:none}}
+@keyframes receiptArrives{from{opacity:0}to{opacity:1}}
+@keyframes softLift{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.conv{padding:14px 11px 14px 15px;gap:15px;transition:background .16s,border-color .16s,transform .13s}
+.conv .meta{padding-left:1px}.conv .nm{font-weight:550}.conv .pv{font-size:13px}
+.conv .badge{min-width:17px;padding:2px 5px;font-size:10px}
+#convs{padding-top:7px}
+[data-face].ava,[data-face].av{overflow:visible;position:relative;isolation:isolate;cursor:pointer;background:none!important}
+.faceCrop{width:100%;height:100%;display:grid;place-items:center;overflow:hidden;border-radius:inherit;position:relative;background:var(--pill)}
+.faceCrop img,.faceCrop .portrait{display:block;width:100%!important;height:100%!important;object-fit:cover}
+[data-face=role1]>.faceCrop{background:linear-gradient(140deg,#68cbda,#34649f)}
+[data-face=role2]>.faceCrop{background:linear-gradient(140deg,#b7abff,#7464ce)}
+[data-face=role3]>.faceCrop{background:linear-gradient(140deg,#ffc395,#cf734d)}
+.faceCrop .selfGlyph{width:56%;height:56%}
+[data-face] svg.haloArt{overflow:visible;position:absolute;inset:0;z-index:1;width:100%;height:100%;pointer-events:none;color:var(--rim);opacity:.62;stroke-width:1;transition:opacity .2s}
+[data-face=role1]{--rim:#79b8df}
+[data-face=role2]{--rim:#bfb7ec}
+[data-face=role3]{--rim:#ef9c80}
+html[data-scheme=light] [data-face] svg.haloArt{color:color-mix(in srgb,var(--rim) 75%,#413345)}
+.bigFace [data-face] svg.haloArt{opacity:.8;stroke-width:1.4}
+[data-face]:hover svg.haloArt{opacity:1}
+[data-frames=off] .haloArt{display:none}
+[data-face] .faceCrop:after{position:absolute;content:"";inset:0;border:1px solid var(--line);border-radius:inherit}
+#chatHead #headAva{margin:0 3px 0 1px;border-radius:34%!important}
+
+.row .who{margin-bottom:5px;font-size:12.5px}
+.row .bub{font-size:15px;border-radius:16px}
+.row .rowTools{display:flex;gap:2px;position:absolute;top:calc(100% - 9px);right:0;background:var(--nc-side);box-shadow:var(--shadow-soft);border:1px solid var(--line);border-radius:10px;padding:3px;opacity:0;visibility:hidden;transition:opacity .13s;z-index:3}
+.row .rowTools button{width:29px;height:26px;display:grid;place-items:center;border:none;border-radius:6px;background:none;cursor:pointer;color:var(--dim)}
+.row .rowTools svg{width:15px;height:15px}
+.rowTools button:hover{color:var(--accent);background:var(--accent-soft)}
+.row .b{position:relative}
+@media (hover:hover) and (pointer:fine){.row .b:hover .rowTools,.rowTools:focus-within{visibility:visible;opacity:1}}
+#profilePane{display:flex;flex-direction:column;z-index:30;overflow:hidden;padding:0;position:absolute;top:0;bottom:0;right:0;width:min(350px,100%);background:var(--panel-solid);color:var(--text);border-left:1px solid var(--line);transform:translateX(100%);visibility:hidden;transition:visibility .24s,transform .24s cubic-bezier(.22,.75,.2,1)}
+#profilePane.shown{visibility:visible;transform:none}
+#paneMask{position:fixed;inset:0;z-index:29;visibility:hidden;opacity:0;transition:opacity .2s,visibility .2s;background:var(--scrim)}
+#paneMask.on{visibility:visible;opacity:1}
+#paneHead{display:flex;align-items:center;gap:8px;padding:calc(15px + var(--status-inset,0px)) 15px 12px 18px}
+#paneHead strong{flex:1;font-size:16px;font-weight:600}
+#profilePane button{font:inherit;cursor:pointer;appearance:none;background:none;text-align:left;border:none;color:inherit}
+#paneHead button{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;color:var(--dim)}
+#paneContent{overflow-y:auto;padding:0 16px calc(26px + var(--nav-inset,0px));scrollbar-width:thin;scrollbar-color:var(--scroll) transparent}
+.personaHero{height:111px;border-radius:17px;margin-bottom:53px;background:linear-gradient(145deg,color-mix(in srgb,var(--deep),var(--bg) 68%),color-mix(in srgb,var(--tone),var(--bg) 36%));position:relative}
+.personaHero .roleScene{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;color:color-mix(in srgb,var(--tone),white 65%);opacity:.82}
+#profilePane .bigFace{position:absolute;left:50%;bottom:-39px;transform:translateX(-50%);border-radius:31px;background:var(--panel-solid);padding:5px}
+.bigFace [data-face]{border-radius:26px}
+.bigFace i{position:absolute;z-index:4;right:-6px;bottom:-6px;border-radius:50%;padding:6px;background:var(--panel-solid);color:var(--dim);border:1px solid var(--line);display:grid}
+.bigFace i svg{width:15px;height:15px}
+.personaName{text-align:center;margin-bottom:15px}
+#profilePane .personaName button{font-size:21px;font-weight:630;position:relative;max-width:90%;word-break:break-all}
+.personaName svg{width:15px;margin-left:8px;vertical-align:middle;color:var(--dimmer)}
+.personaName p{color:var(--dim);font-size:13px;margin-top:3px}
+.paneGroup,.voiceLine{overflow:hidden;border-radius:16px;background:var(--pill);margin:12px 0}
+.paneLabel{color:var(--dimmer);font-size:12px;padding:6px 2px 0}
+#profilePane .actionLine,.memberLine,.voiceLine{display:flex;gap:11px;align-items:center;width:100%;padding:14px 13px;font-size:14px}
+#profilePane .memberLine{padding:14px 17px;gap:16px}
+.memberLine+.memberLine,.actionLine+.actionLine{border-top:1px solid var(--line)!important}
+.actionLine span,.memberLine span:not(.ava,.faceCrop),.voiceLine span{flex:1;min-width:0;overflow-wrap:anywhere}
+.memberLine small,.voiceLine small{display:block;color:var(--dim);margin-top:3px;line-height:1.4}
+.actionLine small{color:var(--dim)}
+#profilePane .actionLine .uiIcon,.shortcuts svg,.voiceLine svg{color:var(--accent)}
+#profilePane .actionLine .uiIcon:last-child,.memberLine>.uiIcon:last-child{width:14px;color:var(--dimmer)}
+#profilePane .shortcuts{display:flex}
+#profilePane .shortcuts button{display:grid;place-items:center;flex:1;font-size:12px;gap:6px;padding:13px 3px}
+#profilePane .openDM{color:white;background:var(--nc-button);border-radius:13px;width:100%;display:flex;justify-content:center;align-items:center;gap:8px;padding:10px}
+#profilePane .voiceLine{background:var(--pill)}
+#profilePane button:hover:not(.bigFace,.openDM),#paneHead button:hover{background:var(--accent-soft)}
+#profilePane .switchDot{width:32px;background:var(--line-strong);padding:3px;border-radius:14px}
+.switchDot:after{content:"";display:block;width:14px;height:14px;background:white;border-radius:50%;box-shadow:0 1px 5px #0002;transition:transform .16s}
+#profilePane .switchDot.on{background:var(--nc-button)}.switchDot.on:after{transform:translateX(12px)}
+#profilePane #moodBox{padding:0 10px 10px}
+#profilePane .mcard{background:var(--panel-solid);padding:12px}
+.thumbGrid,.album{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+#profilePane .thumbGrid button,.album button{border:0;cursor:zoom-in;aspect-ratio:1;overflow:hidden;border-radius:9px;background:var(--pill);padding:0;min-width:0}
+.thumbGrid img,.row .bub .album img{display:block!important;width:100%!important;height:100%!important;max-height:none;max-width:none;object-fit:cover;border-radius:0;margin:0;transition:transform .25s}
+.thumbGrid img:hover,.album img:hover{transform:scale(1.045)}
+.album{width:min(330px,55vw);max-width:100%}.album.cols2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.row .bub.hasAlbum{padding:7px;white-space:normal}
+.bub.hasAlbum .album:not(:last-child){margin-bottom:6px}
+.album button .gone{display:none!important}
+.row .bub.hasAlbum:has(.album:only-child){padding-bottom:7px}
+#pending.on{display:flex;overflow:auto;gap:10px;padding:8px 8px 10px;scrollbar-width:thin}
+.pendingItem{position:relative;flex:none;width:68px;height:68px;display:block;border-radius:13px;background:var(--panel-solid);box-shadow:var(--shadow-soft)}
+#pending .pendingItem img{width:100%;height:100%;border-radius:13px;object-fit:cover;cursor:zoom-in}
+.pendingItem button{position:absolute;display:grid;place-items:center;background:#111827cb;color:white;font-size:11px;border:0;border-radius:6px;cursor:pointer}
+.removeImage{right:-6px;top:-6px;width:21px;height:21px;border:1px solid #fff8!important;border-radius:11px!important;font-size:16px!important}
+.uploadMark{left:4px;bottom:4px;min-width:17px;height:17px;padding:0 3px;pointer-events:none}
+.fail .uploadMark{pointer-events:auto;inset:0;width:100%;height:100%;font-size:14px;background:#62263cb0}
+body.dragging #main:after{position:absolute;inset:12px;content:"松开即可添加图片";display:grid;place-items:center;z-index:42;color:var(--accent);font-size:19px;background:var(--glass-strong);backdrop-filter:blur(10px);border:2px dashed var(--accent);border-radius:19px;pointer-events:none}
+#viewer .vStep,#vCount{position:absolute;border:0;background:#171924a3;color:white;display:grid;place-items:center;border-radius:30px;cursor:pointer}
+#viewer .vStep{width:44px;height:44px;font-size:28px;top:48%;left:18px}
+#viewer #vNext{left:auto;right:18px}
+#vCount{bottom:calc(30px + var(--nav-inset,0px));padding:7px 16px;font-size:13px}
+#settings .frameRow{display:flex;align-items:center;justify-content:space-between;margin:20px 0;font-size:14px}
+.frameRow input{width:18px;height:18px;accent-color:var(--accent)}
+#settings h3{font-size:19px}
+#settings .sheet{background:var(--panel-solid)}
+#searchBar input{min-width:0}
+#searchBar button{font-size:16px}
+@media(min-width:1110px){
+ #app{padding-right:0;transition:padding-right .24s cubic-bezier(.22,.75,.2,1)}
+ #app.details{padding-right:326px}#profilePane{width:326px}#paneMask.on{display:none}
+ #main{min-width:0}
+}
+@media(max-width:760px){
+ #profilePane{width:min(100%,400px)}#paneContent{padding:0 15px calc(22px + var(--nav-inset,0px))}
+ #searchBar.on{gap:3px;padding-inline:10px}#searchBar .cnt{font-size:11px}
+
+
+ #chatHead .s{font-size:11px}
+ #viewer .vStep{width:34px;height:34px;left:5px}#viewer #vNext{right:5px}
+ .album{width:min(62vw,305px)}
+}
+#themeList{padding-bottom:21px;gap:18px}
+#themeList .t span{position:absolute;top:53px;white-space:nowrap;font-size:12px;letter-spacing:1px;color:var(--dim)}
+#themeList .t.on span{font-weight:600;color:var(--accent)}
+#settings.on{padding-right:0}
+#settings .sheet{padding-top:calc(22px + var(--status-inset,0px));padding-bottom:calc(20px + var(--nav-inset,0px))}
+#chatHead #headGear:hover,#chatHead #headSearch:hover{background:var(--accent-soft)}
+#main .row .bub.hasAlbum{white-space:pre-wrap}
+.row .bub.hasAlbum .album{margin:0 0 4px}
+#profilePane .personaHero{overflow:visible}
+#profilePane .personaHero .roleScene{overflow:hidden}
+#profilePane .memberLine span:not(.faceCrop,.ava){margin-left:6px}
+
+#main .av[data-face=my]{border:none}
+.row.same .av{pointer-events:none}
+#profilePane #moodBox .mrow{margin:9px 0}
+@media(max-width:760px){#settings.on{padding:14px}#settings .sheet{padding-top:20px}#appSettings{width:32px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* Isolate off-screen drawers from the mobile layout viewport. */
+html,body{width:100%;overflow:hidden;overscroll-behavior:none}
+#app{overflow:hidden;overflow:clip}
+#msgs,#convs,#paneContent,#settings .sheet,#actionList,#dialog .box{overscroll-behavior:contain}
+#viewer,#splash,#settings,#dialog,#actions{overscroll-behavior:none;max-width:100%}
+#viewer{touch-action:none;padding:calc(56px + var(--status-inset,0px)) 10px calc(64px + var(--nav-inset,0px))}
+#viewer img{min-width:0;min-height:0}
+#viewer .close{top:calc(6px + var(--status-inset,0px));right:8px;align-items:center;justify-content:center;width:44px;height:44px}
+#viewer .save{bottom:calc(10px + var(--nav-inset,0px));right:14px}
+#vCount{bottom:calc(14px + var(--nav-inset,0px))}
+#settings .sheet{overflow-x:hidden;min-width:0}
+#settings .settingsBar{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--panel-solid);z-index:3;padding:10px 0}
+#settings .settingsBar h3{margin:0}
+#settings .settingsBar .close{display:grid;place-items:center;width:40px;height:40px;margin:0 -8px 0 0}
+#settings .settingsBar+.lbl{margin-top:2px}
+#settings .tip,#settings .nettip{overflow-wrap:anywhere}
+#settings .tip:empty,#settings .nettip:empty{display:none}
+#settings .sheet{padding-top:0}
+#themeList{justify-content:space-between;gap:6px;max-width:310px}
+#themeList .t{flex:0 1 46px;min-width:0}
+@media(max-width:760px){
+ #settings.on{padding:calc(10px + var(--status-inset,0px)) 12px calc(10px + var(--nav-inset,0px))}
+ #settings .sheet{max-height:100%;padding-inline:18px}
+ #settings .lbl{margin:14px 0 8px}
+ #settings .frameRow{margin:13px 0;min-height:32px}
+}
+#headCall{order:2;background:none;color:var(--dim);border:none;width:36px;height:36px;display:grid;place-items:center;cursor:pointer;flex:none;border-radius:11px}
+#headCall:hover{color:var(--accent);background:var(--accent-soft)}
+#headCall:active{transform:scale(.93)}
+#headSearch{order:3}#headGear{order:4}
+@media(max-width:420px){#chatHead{gap:6px}#headSearch,#headGear,#headCall{width:32px}#chatHead .head-main{overflow:hidden}}
 </style>
 <script>
 /* 主题必须在首帧之前定下来：先按本地偏好和系统状态写 data-scheme，
@@ -819,8 +1142,7 @@ html.boot #msgs{opacity:0}
 </div>
 <div id="settings">
   <div class="sheet">
-    <span class="close" id="setClose"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></span>
-    <h3>设置</h3>
+    <div class="settingsBar"><h3>通用设置</h3><span class="close" id="setClose"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></span></div>
 
     <div class="lbl">外观</div>
     <div class="seg" id="modeSeg">
@@ -832,8 +1154,8 @@ html.boot #msgs{opacity:0}
     <div class="lbl">配色</div>
     <div class="themes" id="themeList"></div>
 
-    <div class="lbl">情绪（七维，每人一份）</div>
-    <div id="moodBox"></div>
+    <label class="frameRow">私聊头像框<input id="frameCheck" type="checkbox"></label>
+    <div class="acts"><button id="newMyFace" class="arow">更换我的头像</button></div>
 
     <div class="lbl">连接方式</div>
     <div class="nets" id="netSwitch">
@@ -857,14 +1179,29 @@ html.boot #msgs{opacity:0}
     <div class="tip" id="setTip"></div>
   </div>
 </div>
-<div id="viewer"><span class="close"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></span><img alt=""><span class="save" id="viewerSave" title="保存到手机相册" hidden><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg></span></div>
+<div id="viewer"><button id="vPrev" hidden class="vStep" aria-label="上一张">‹</button><button id="vNext" hidden class="vStep" aria-label="下一张">›</button><span id="vCount" hidden></span><span class="close"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></span><img alt=""><span class="save" id="viewerSave" title="保存到手机相册" hidden><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg></span></div>
 <div id="app">
   <aside id="side">
-    <header><span>群聊</span><span class="dot" id="healthDot" title="服务状态"></span></header>
-    <div id="convs"></div>
+    <header><span>消息</span><span class="presence"><span class="dot" id="healthDot" title="服务状态"></span></span><button id="appSettings" title="通用设置" aria-label="通用设置"></button></header>
+    <div id="convs"></div><div id="sideFoot">
+<svg id="seascape" aria-hidden="true" viewBox="0 0 300 220" fill="none">
+<defs><linearGradient id="horizon" x2="0" y2="1"><stop stop-color="#5d68e0" stop-opacity="0"/><stop offset="1" stop-color="#7a8aff" stop-opacity=".36"/></linearGradient><radialGradient id="moonHalo"><stop stop-color="#a6bfff" stop-opacity=".3"/><stop offset="1" stop-color="#9faffe" stop-opacity="0"/></radialGradient></defs>
+<path fill="url(#horizon)" d="M0 30h300v200H0z"/><circle cx="224" cy="72" r="74" fill="url(#moonHalo)"/><path d="M235 45a24 24 0 1 0 13 42 27 27 0 0 1-13-42" fill="#d1dfff"/>
+<path stroke="#b1ccff" stroke-linecap="round" d="m30 67 48-28m-17 4 25-15m120 90h33m-26 5h14M94 70v8m-4-4h8m75-50v6m-3-3h6"/>
+<path fill="#fff2bf" d="M160 61q1 9 8 11-7 1-8 10-2-9-9-10 7-2 9-11"/>
+<g fill="#bddaff"><circle cx="194" cy="51" r="1.8"/><circle cx="137" cy="43" r="1"/><circle cx="264" cy="33" r="1.3"/><circle cx="58" cy="91" r="2"/><circle cx="177" cy="108" r="1.3"/><circle cx="273" cy="71" r="1.4"/></g>
+<path d="M0 112q65 7 113 22t187-27v113H0Z" fill="#6575dc" opacity=".32"/>
+<path fill="#6e8be6" opacity=".64" d="M0 154q58-55 147-21t153-5v92H0Z"/>
+<path fill="#232e67" d="M78 135c11-6 21-13 21-25-17-1-29-11-32-24 15-1 31 3 39 17q6-21 33-28c0 16-9 28-28 35 0 10 9 19 18 25z"/>
+<path fill="#272e57" d="M0 133q40-16 84 1t105 8 111-4v82H0Z"/><path stroke="#9dcfff" stroke-width="1.3" d="m69 132 33 6m10 1 28-1m-55-17-5-7m41 6 5-10"/>
+<g fill="#191e3c"><path d="M0 165q112 8 194-20 72-24 106-21v96H0Z"/>
+<path d="M197 154q-3-16 4-23-7-4-5-21l8 6h11l9-7q1 16-6 22 7 9 6 19M224 146q-2-10 3-17-7-5-5-19l8 6 9-1 7-7q3 15-4 21 5 7 6 16"/></g>
+<path d="M202 148q-18 4-22-8t-9-7" stroke="#191e3c" stroke-width="5" stroke-linecap="round"/>
+</svg>
+<button id="feel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 21C-6 10 6-2 12 6c6-8 18 4 0 15Z"/><path d="M4 12h5l2-3 2 6 2-3h5"/></svg>角色心情<span>›</span></button></div>
   </aside>
   <div id="mask"></div>
-  <main id="main">
+  <main id="main"><div id="roomArt" aria-hidden="true"></div>
     <div id="topbar">
     <div id="chatHead">
       <div id="back">‹</div>
@@ -873,13 +1210,14 @@ html.boot #msgs{opacity:0}
         <div class="t" id="headTitle">群聊</div>
         <div class="s" id="headSub">三人都在</div>
       </div>
-      <div id="headGear" title="设置"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6 1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></div>
+      <button type="button" id="headCall" aria-label="语音通话" title="语音通话" hidden><svg width="21" height="21" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7.6 3.2q.7 0 1.1 1l1.5 3.5q.3.8-.3 1.4L8.4 11q1.3 3.2 4.7 4.7l1.8-1.6q.6-.6 1.5-.2l3.4 1.5q1 .4 1 1.4V19q0 2-2.4 2C10.5 20.5 3.6 13.5 3 5.7 2.9 4 3.7 3.2 5.1 3.2Z"/></svg></button>
+      <button type="button" id="headGear" aria-label="会话资料" title="会话资料" aria-expanded="false"><svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
       <div id="headSearch" title="搜索"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></div>
     </div>
     <div id="searchBar">
       <input id="searchInput" placeholder="搜这个会话里的消息…" autocomplete="off">
       <span class="cnt" id="searchCnt"></span>
-      <span class="x" id="searchClose">×</span>
+      <button id="prevHit" title="上一条">↑</button><button id="nextHit" title="下一条">↓</button><span class="x" id="searchClose">×</span>
     </div>
     </div>
     <div id="msgs"></div>
@@ -893,12 +1231,13 @@ html.boot #msgs{opacity:0}
         </button>
         <button id="btnAt" class="tool" title="@ 谁">@</button>
         <textarea id="input" rows="1" placeholder="发消息…"></textarea>
-        <button id="send" title="发送">
+        <span id="sendHint">Ctrl + Enter 发送</span><button id="send" title="发送">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22 11 13 2 9z"/></svg>
         </button>
       </div>
     </div>
   </main>
+  <div id="paneMask"></div><aside id="profilePane" aria-label="聊天资料" inert><div id="paneHead"></div><div id="paneContent"></div></aside>
 </div>
 
 <script>
@@ -935,7 +1274,7 @@ let convSig = ''         // 会话列表的指纹，没变就不重碰 DOM
 // 附件只保留到页面关闭。上传完成时写回发起操作的会话。
 const composers = new Map()
 function composer(id = cur) {
-  if (!composers.has(id)) composers.set(id, { image: '', quote: null, upload: 0, busy: false })
+  if (!composers.has(id)) composers.set(id, { items: [], image: '', quote: null, upload: 0, busy: false })
   return composers.get(id)
 }
 let stickBottom = true  // 是不是贴着底部。往上翻历史时不该被新消息拽回来
@@ -960,33 +1299,129 @@ function avatarOf(id) {
 /** 内置头像：统一线性风格的白描，比文字字符耐看。 */
 const SEND_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>'
 
-const AVA_SVG = {
-  role1: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13c0-3.3 3.6-6 8-6s8 2.7 8 6-3.6 5-8 5-8-1.7-8-5z"/><path d="M19 11c1.5-.6 2.5.4 2 2-.4 1.2-1.6 1.6-2.6 1.2"/><path d="M8 4.5c0-1.2 1-2 2-2"/><circle cx="8.5" cy="12" r=".6" fill="currentColor" stroke="none"/></svg>',
-  role2: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9 4 4l4.2 2.4A8 8 0 0 1 12 6a8 8 0 0 1 3.8.4L20 4l-1 5"/><path d="M4.5 12a7.5 7.5 0 0 0 15 0"/><circle cx="9" cy="12" r=".6" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r=".6" fill="currentColor" stroke="none"/><path d="M12 14.5v1"/></svg>',
-  role3: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9 4 4l4.2 2.4A8 8 0 0 1 12 6a8 8 0 0 1 3.8.4L20 4l-1 5"/><path d="M4.5 12a7.5 7.5 0 0 0 15 0"/><path d="M9 11.5h2M13 11.5h2"/><path d="M10 15h4"/></svg>',
-  group: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="10" r="2.4"/><path d="M15 19a4 4 0 0 1 5.5-3.7"/></svg>',
-}
-
+const AVA_SVG = {"role1":"<svg class=\"portrait\" viewBox=\"0 0 48 48\"><path fill=\"#eaffff\" d=\"M5 28q2-14 14-14c11 0 13 11 19 10-1-3-8-3-9-10q6-1 9 5 1-6 7-7 1 7-4 10 1 14-20 15Q5 37 5 28\"/><circle cx=\"14\" cy=\"26\" r=\"2\" fill=\"#284572\"/><path d=\"M21 12q-2-7-7-4l2 2zm2-1q1-6 6-5l-1 3\" fill=\"white\"/><ellipse fill=\"#ffbbba\" cx=\"19\" cy=\"29\" rx=\"3\" ry=\"1.4\"/><path d=\"M25 29q-3 8-8 6\" fill=\"#add8f9\"/></svg>","role2":"<svg class=\"portrait\" viewBox=\"0 0 48 48\"><path d=\"M8 22 8 9Q9 6 19 14L29 14Q41 5 40 11L40 23C46 44 1 44 8 22Z\" fill=\"#f7eeff\"/><path fill=\"#f0b0b3\" d=\"M11 19l-1-8 7 5m20 3 1-8-7 5\"/><g fill=\"none\" stroke=\"#473956\" stroke-width=\"1.9\" stroke-linecap=\"round\"><path d=\"M15 24v2m18-2v2\"/><path d=\"M20 29q2 3 4 0 2 3 4 0\"/></g><ellipse cx=\"13\" cy=\"29\" rx=\"3\" ry=\"1.4\" fill=\"#ffbec0\"/><ellipse cx=\"35\" cy=\"29\" rx=\"3\" ry=\"1.4\" fill=\"#ffbec0\"/><path fill=\"#b79aef\" d=\"M26 14a4 4 0 1 0 2 6q-6 0-2-6\"/></svg>","role3":"<svg class=\"portrait\" viewBox=\"0 0 48 48\"><path d=\"M8 22 8 9Q9 6 19 14L29 14Q41 5 40 11L40 23C46 44 1 44 8 22Z\" fill=\"#fff5dc\"/><path fill=\"#f0b0b3\" d=\"M11 19l-1-8 7 5m20 3 1-8-7 5\"/><g fill=\"none\" stroke=\"#473956\" stroke-width=\"1.9\" stroke-linecap=\"round\"><path d=\"m13 25q2-3 5 0m12 0q3-3 5 0\"/><path d=\"M20 29q2 3 4 0 2 3 4 0\"/></g><ellipse cx=\"13\" cy=\"29\" rx=\"3\" ry=\"1.4\" fill=\"#ffbec0\"/><ellipse cx=\"35\" cy=\"29\" rx=\"3\" ry=\"1.4\" fill=\"#ffbec0\"/><path stroke=\"#e8a769\" stroke-width=\"2.8\" stroke-linecap=\"round\" d=\"M20 15v2m4-2v4m4-4v2\"/></svg>","group":"<img class=\"portrait\" alt=\"\" src=\"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNTYgMjU2IiBoZWlnaHQ9IjI1NiIgd2lkdGg9IjI1NiI+IDxkZWZzPiA8bGluZWFyR3JhZGllbnQgaWQ9InNreSIgeDI9Ii44IiB5Mj0iMSI+PHN0b3Agc3RvcC1jb2xvcj0iIzhlYWZmZiIvPjxzdG9wIG9mZnNldD0iLjQ0IiBzdG9wLWNvbG9yPSIjNjU2NWU4Ii8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMzYzM2E3Ii8+PC9saW5lYXJHcmFkaWVudD4gPGxpbmVhckdyYWRpZW50IGlkPSJ3YXRlciIgeDI9Ii43IiB5Mj0iMSI+PHN0b3Agc3RvcC1jb2xvcj0iIzgyZjVlZCIvPjxzdG9wIG9mZnNldD0iLjY1IiBzdG9wLWNvbG9yPSIjNThkYmYxIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNzZhY2ZmIi8+PC9saW5lYXJHcmFkaWVudD4gPGxpbmVhckdyYWRpZW50IGlkPSJtb29uIiB4Mj0iLjUiIHkyPSIxIj48c3RvcCBzdG9wLWNvbG9yPSIjZmZmIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZGRlY2ZmIi8+PC9saW5lYXJHcmFkaWVudD4gPGNsaXBQYXRoIGlkPSJib3VuZHMiPjxwYXRoIGQ9Ik0xMjggNUMyNCA1IDUgMjQgNSAxMjhzMTkgMTIzIDEyMyAxMjMgMTIzLTE5IDEyMy0xMjNTMjMyIDUgMTI4IDVaIi8+PC9jbGlwUGF0aD4gPC9kZWZzPiA8ZyBjbGlwLXBhdGg9InVybCgjYm91bmRzKSI+IDxwYXRoIGZpbGw9InVybCgjc2t5KSIgZD0iTTAgMGgyNTZ2MjU2SDB6Ii8+IDxwYXRoIGQ9Ik0tNiA5MFE4OCA3IDI0NSAzMFYwSDAiIGZpbGw9IiNmMWVhZmYiIG9wYWNpdHk9Ii4xMiIvPiA8cGF0aCBkPSJNLTEgMTg2Qzg5IDIyNCAxOTcgMjAyIDI3MCA5MVYyNzBILTFaIiBmaWxsPSIjMjQyMzk3IiBvcGFjaXR5PSIuMiIvPiA8cGF0aCBkPSJNMzAgMTU4YzQtNDQgMzUtNzYgNzYtNzYgMzggMCA0OSAzMCA3MyAzMiAxNCAxIDIzLTYgMzEtMTYgMCA0OS0zMyA5NC05MCAxMDAtMTMgMS0yMS0xLTI3IDJsLTMzIDE3cS05IDQtNy03bDUtMjFjLTE3LTYtMjktMTctMjgtMzF6IiBmaWxsPSIjMjYxODc4IiBvcGFjaXR5PSIuMjgiLz4gPHBhdGggZD0iTTE1NiAxMjljMjkgOCAzMi0xMiAyOC0yNi0yNyAwLTQyLTE4LTQxLTQ0IDE5LTEgMzggNiA0NiAyNSA2LTE4IDIxLTI5IDQwLTMwIDQgMjUtOCA0My0yOSA0OCAxMiA0OC0xMiA4MS03NiA4NVoiIGZpbGw9InVybCgjd2F0ZXIpIi8+IDxwYXRoIGQ9Ik0zMSAxNDdjMy00MCAzMS03MyA3NC03MyA0NSAwIDU1IDQwIDc0IDQzIDEwIDIgMTcgMCAyNC01LTkgNDItNDMgNzMtOTMgNzYtOCAwLTEzLTEtMTkgMmwtMzIgMTdjLTYgMy05IDEtNy02bDUtMjJjLTE4LTYtMjctMTYtMjYtMzJaIiBmaWxsPSJ1cmwoI21vb24pIi8+IDxwYXRoIGQ9Ik0xMjQgMTgxYy0xLTE0IDExLTI3IDMzLTMwLTIgMTgtMTQgMjctMzMgMzBaIiBmaWxsPSIjYjJkOWZmIi8+IDxlbGxpcHNlIGN4PSI3NyIgY3k9IjEzNiIgcng9IjgiIHJ5PSI5IiBmaWxsPSIjMzMzNTg2Ii8+PGNpcmNsZSBjeD0iODAiIGN5PSIxMzMiIHI9IjIuMyIgZmlsbD0iI2ZmZiIvPiA8cGF0aCBkPSJNMzYgMTU4cTE1IDEwIDI2LTEiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzY1NjZkYSIgc3Ryb2tlLXdpZHRoPSI2IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4gPGVsbGlwc2UgY3g9Ijk0IiBjeT0iMTQ3IiByeD0iMTAiIHJ5PSI0IiBmaWxsPSIjZjliN2M5Ii8+IDxwYXRoIGQ9Ik05OCA2MFE4NSAzNSA2NCA0MnEtOSA4IDYgMTUgMTQtNiAyOCAzIiBmaWxsPSIjYTlmZmY0Ii8+IDxwYXRoIGQ9Ik0xMDggNTRxMi0yNCAxNS0yMiAxMiA1IDMgMTQtMTEgMS0xOCA4IiBmaWxsPSJ3aGl0ZSIvPiA8cGF0aCBkPSJNNDQgNzBxMyAxNCAxNCAxNS0xMiAyLTE0IDE1LTItMTMtMTQtMTUgMTEtMSAxNC0xNU0xOTYgMTU3cTMgMTYgMTcgMTktMTQgMS0xNyAxOC0zLTE3LTE3LTE4IDE0LTMgMTctMTkiIGZpbGw9IiNmZmVmYmQiLz4gPGNpcmNsZSBjeD0iMjE2IiBjeT0iMTQ3IiByPSI0IiBmaWxsPSIjZmZmIi8+IDwvZz48L3N2Zz4=\">"}
 /** 头像图：本地有走 blob，在线走直连（顺手存一份），离线又没有就退回内置 SVG。 */
-function avatarSrc(path) {
-  if (!path) return ''
-  const u = blobUrls.get(path)
-  if (u) return u
-  if (online) { wantMedia(path); return apiBase() + path }
-  return ''
+// nchat-ui-21 · portraits are separate from their decorative frames.
+const faceIDs=['role1','role2','role3','group','my']
+const facePinned = new Map()
+const roleTheme={
+ role1:{label:'潮汐',tint:'#72bcef',deep:'#3369ad',detail:'鲸尾 · 海蓝缎带'},
+ role2:{label:'月白',tint:'#b9aeff',deep:'#7a63c3',detail:'月牙 · 银白猫耳'},
+ role3:{label:'晚霞',tint:'#ffab87',deep:'#c2604e',detail:'夕花 · 珊瑚猫耳'},
+ group:{label:'星海',tint:'#929dff',deep:'#6067ca',detail:'群聊'}
 }
-
-/** 头像是图片路径就用 img，否则用内置 SVG。 */
-function avaHtml(id, cls, size) {
-  const v = avatarOf(id)
-  const st = size ? ' style="width:' + size + 'px;height:' + size + 'px;flex:0 0 ' + size + 'px"' : ''
-  if (typeof v === 'string' && v.startsWith('/uploads/')) {
-    const src = avatarSrc(v)
-    if (src) return '<div class="ava ' + cls + '"' + st + '><img src="' + src + '" style="width:100%;height:100%;object-fit:cover;border-radius:inherit"></div>'
+const validAvatarPath=v=>typeof v==='string'&&/^\/uploads\/[A-Za-z0-9_-]+\.(?:jpeg|png|jpg|webp|gif)$/i.test(v)
+const pathForFace=id=>id==='my'?custom.myAva:avatarOf(id)
+function setFacePath(id,path){
+ if(id==='my')custom.myAva=path
+ else if(id==='group')custom.groupAva=path
+ else{custom.avars=custom.avars||{};custom.avars[id]=path}
+}
+function avatarSrc(path){
+ if(!validAvatarPath(path))return ''
+ return facePinned.get(path)||blobUrls.get(path)||(online?apiBase()+path:'')
+}
+async function pinAvatar(id,path,blob,save=true){
+ if(!blob?.size||blob.size>12*1024*1024||!validAvatarPath(path)||pathForFace(id)!==path)return
+ if(!facePinned.has(path))facePinned.set(path,URL.createObjectURL(blob))
+ if(save)await idbPut('meta',{k:'face-v1-'+id,path,blob}).catch(()=>{})
+}
+async function loadLocalFaces(){
+ await Promise.all(faceIDs.map(async id=>{
+  try{
+    const saved=await idbGet('meta','face-v1-'+id)
+    if(saved?.blob&&!validAvatarPath(pathForFace(id))&&validAvatarPath(saved.path))setFacePath(id,saved.path)
+    const v=pathForFace(id)
+    if(!validAvatarPath(v))return
+    if(saved?.path===v&&saved?.blob){await pinAvatar(id,v,saved.blob,false);return}
+    const legacy=await idbGet('media',v)
+    if(legacy?.blob)await pinAvatar(id,v,legacy.blob)
+  }catch{}
+ }))
+}
+let facesSyncing=false,facesChecked=0
+async function syncFaces(){
+ if(facesSyncing||!online)return
+ facesSyncing=true;facesChecked=Date.now()
+ try{
+  const request=async route=>{
+   const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),10000)
+   try{const res=await fetch(apiBase()+route,{cache:'no-store',signal:ctrl.signal})
+    if(!res.ok)throw Error()
+    return route==='/api/avatars'?await res.json():await res.blob()
+   }finally{clearTimeout(timer)}
   }
-  return '<div class="ava ' + cls + '"' + st + '>' + (AVA_SVG[id] || esc(v)) + '</div>'
+  const shared=await request('/api/avatars').catch(()=>({}))
+  let changed=false
+  await Promise.all(faceIDs.map(async id=>{
+    const path=pathForFace(id),remote='/uploads/'+(shared?.[id]||'')
+    const candidates=[...new Set([path,remote].filter(validAvatarPath))]
+    for(const v of candidates){
+      if(facePinned.has(v)&&v===path)return
+      try{
+        const rec=await idbGet('media',v).catch(()=>null)
+        const blob=rec?.blob||await request(v)
+        if(!blob?.size||pathForFace(id)!==path)continue
+        if(path!==v){setFacePath(id,v);saveCustom()}
+        await pinAvatar(id,v,blob)
+        changed=true;break
+      }catch{}
+    }
+  }))
+  if(changed&&state)redrawFaces()
+ }finally{facesSyncing=false}
 }
-
+function redrawFaces(){
+ renderConvs(true);renderHead()
+ for(const el of document.querySelectorAll('#msgs [data-face]')){
+   const id=el.dataset.face
+   el.innerHTML=faceInner(id)
+ }
+ if(detailsOpen())renderDetails()
+}
+// One outline, only for the DM header and profile portrait.
+function ornament(role){
+ if(!['role1','role2','role3'].includes(role))return ''
+ const outline=role==='role1'
+  ? 'M32 -6 H66 Q76 -6 82 -3 Q81 -11 74 -15 Q87 -15 91 -6 Q96 -13 106 -12 Q102 -3 92 3 Q106 12 106 32 V68 Q106 106 68 106 H32 Q-6 106 -6 68 V32 Q-6 -6 32 -6Z'
+  : 'M31 -6 H69 C76 -6 86 -16 93 -16 Q97 -16 97 5 Q106 14 106 32 V68 Q106 106 68 106 H32 Q-6 106 -6 68 V32 Q-6 14 3 5 Q3 -16 7 -16 C14 -16 24 -6 31 -6Z'
+ return '<svg class="haloArt" viewBox="0 0 100 100" aria-hidden="true" fill="none"><path vector-effect="non-scaling-stroke" stroke="currentColor" stroke-linejoin="round" d="'+outline+'"/></svg>'
+}
+function faceInner(id,framed=false){
+ const source=avatarSrc(pathForFace(id)),customFace=source?'<img src="'+esc(source)+'" alt="">':''
+ const fallback=id==='my'?'<svg class="selfGlyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/></svg>':AVA_SVG[id]||esc(avatarOf(id))
+ return '<span class="faceCrop">'+(customFace||fallback)+'</span>'+(framed?ornament(id):'')
+}
+function avaHtml(id,cls,size,framed=false){
+ const st=size?' style="width:'+size+'px;height:'+size+'px;flex-basis:'+size+'px"':''
+ return '<span class="ava '+esc(cls)+'" data-face="'+esc(id)+'"'+st+'>'+faceInner(id,framed)+'</span>'
+}
+function pickMyAvatar(){renameAvatar('my')}
+function renameAvatar(conv){
+ const id=conv.replace('dm:','')
+ if(!faceIDs.includes(id))return
+ if(!online){showToast('连上电脑后可更换头像');return}
+ const input=document.createElement('input')
+ input.type='file';input.accept='image/png,image/jpeg,image/webp,image/gif'
+ input.onchange=()=>input.consumeFiles(input.files)
+ input.consumeFiles=async files=>{
+  const f=files?.[0];if(!f)return
+  if(f.size>6*1024*1024){showToast('头像请选 6 MB 以内的图片');return}
+  try{
+    const data=await new Promise((ok,bad)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=bad;reader.readAsDataURL(f)})
+    const upload=await api('/api/upload',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({data,name:f.name})})
+    if(!upload.ok)throw Error()
+    const v='/uploads/'+upload.name
+    if(!validAvatarPath(v))throw Error()
+    const stored=await api('/api/avatars',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({who:id,name:upload.name})})
+    if(!stored.ok)throw Error()
+    setFacePath(id,v);saveCustom()
+    await pinAvatar(id,v,f)
+    redrawFaces();showToast('头像已更新')
+  }catch{showToast('头像保存失败，请稍后再试')}
+ }
+ showImagePicker(input)
+}
 /**
  * 服务器地址。app 里页面是壳自己给的（http://nchat.local），
  * 接口得打回电脑，所以地址从原生层要；浏览器直连时就是当前 origin。
@@ -1037,9 +1472,9 @@ function quoteOf(seq){
   const m = (state?.messages?.[cur] || []).find(x => x.seq === Number(seq))
   if (!m) return ''
   if (m.recalled) return '一条已撤回的消息'
-  const who = m.from === 'user' ? '你' : nameOf(m.from, m.from)
+  const who = m.from === 'user' ? '你' : nameOf(m.from, state.roles?.find(r=>r.id===m.from)?.name||m.from)
   const body = String(m.text ?? '') || (m.image ? '[图片]' : '')
-  return who + '：' + body.slice(0, 26)
+  return esc(who + '：' + body.slice(0, 26))
 }
 
 function fmtTime(ts){
@@ -1060,7 +1495,18 @@ function fmtFull(ts){
 /** 哪些时间点被点开过。重渲染后要还原，不然一刷新就缩回去了。 */
 const expandedTimes = new Set()
 
+// Personal device cursors stay separate from the roles' delivery cursors.
+let localSeen={}
+try{localSeen=JSON.parse(localStorage.getItem('nchat_seen_v1')||'{}')||{}}catch{}
+function markSeen(conv){
+ const tail=state?.messages?.[conv]?.at(-1)?.seq
+ if(!tail||localSeen[conv]===tail)return
+ localSeen[conv]=tail
+ try{localStorage.setItem('nchat_seen_v1',JSON.stringify(localSeen))}catch{}
+}
 function renderConvs(force){
+ if(!state)return
+ for(const c of state.convs)if(!localSeen[c.id]||(c.id===cur&&!document.hidden&&stickBottom))markSeen(c.id)
   const el = document.getElementById('convs')
   if (!state) return
   // 列表内容没变就别碰 DOM。每 1.6 秒重建一次会把长按计时节流掉，
@@ -1068,20 +1514,23 @@ function renderConvs(force){
   const sig = state.convs.map(c => {
     const arr = state.messages[c.id] || []
     const t = arr.length ? arr[arr.length - 1] : null
-    return c.id + '|' + (t ? t.seq : 0) + '|' + (t ? String(t.text || '').slice(0, 12) : '') +
+    return c.id + '|' + (t?.callEnd||0)+'|' + (t?.recalled?1:0)+'|' + (t ? t.seq : 0) + '|' + (t ? String(t.text || '').slice(0, 12) : '') +
       '|' + (t && t.image ? 1 : 0) + '|' + (t && t.audio ? 1 : 0)
-  }).join('~') + '#' + cur + '#' + JSON.stringify(custom)
+  }).join('~') + '#' + cur + '#' + JSON.stringify(custom) + JSON.stringify(localSeen)
   if (!force && sig === convSig) return
   convSig = sig
 
   el.innerHTML = state.convs.map(c => {
     const msgs = state.messages[c.id] || []
     const last = msgs[msgs.length-1]
+    const unread=c.id!==cur&&localSeen[c.id]?msgs.filter(m=>m.seq>localSeen[c.id]&&m.from!=='user'&&!m.recalled).length:0
     const pvText = String(last?.text ?? '').trim()
     let pv = '还没有消息'
     if (last) {
-      if (last.image) {
-        pv = String(last.image).startsWith('meme:') ? '[表情]' : '[图片]'
+      if (last.callId) pv='语音通话 '+callDuration(last.callStart,last.callEnd)
+      else if (last.recalled) pv = '已撤回一条消息'
+      else if (last.image) {
+        pv = String(last.image).startsWith('meme:') ? '[表情]' : last.images?.length>1?'['+last.images.length+' 张图片]':'[图片]'
       } else if (last.audio) {
         pv = '[语音] ' + pvText.slice(0, 22)
       } else {
@@ -1093,13 +1542,13 @@ function renderConvs(force){
     const rid = c.id.replace('dm:','')
     return `<div class="conv${on}" data-id="${c.id}">
       ${avaHtml(c.kind==='group'?'group':rid, CLS[rid])}
-      <div class="meta"><div class="nm">${esc(nameOf(c.kind==='group'?'group':rid, c.name))}${tag}</div><div class="pv">${esc(pv)}</div></div>
+      <div class="meta"><div class="nm"><span class="label">${esc(nameOf(c.kind==='group'?'group':rid, c.name))}</span>${tag}<time>${last ? fmtTime(last.at).split(" ")[0] : ""}</time></div><div class="pv">${esc(pv)}</div></div>${unread?'<span class="badge">'+(unread>99?'99+':unread)+'</span>':''}
     </div>`
   }).join('')
   el.querySelectorAll('.conv').forEach(n => {
     n.onclick = () => { switchTo(n.dataset.id); closeSide() }
     const ava = n.querySelector('.ava')
-    if (ava) ava.onclick = (e) => { e.stopPropagation(); renameAvatar(n.dataset.id) }
+    if (ava) ava.onclick = (e) => { e.stopPropagation(); openDetails(n.dataset.id) }
     // 长按改名
     let timer = null
     n.onpointerdown = () => { timer = setTimeout(() => { renameConv(n.dataset.id); timer = null }, 650) }
@@ -1142,6 +1591,7 @@ function rowsHtml(list, ctx){
   const prevMax = ctx.prevMax
   const tailSeq = ctx.tailSeq
   const dlv = ctx.dlv
+  let arrivalIndex=0
   for (const m of list) {
     // 和上一条隔超过 5 分钟就插一个居中的时间，同一段对话里不重复显示
     if (!prevAt || m.at - prevAt > 5 * 60 * 1000) {
@@ -1152,21 +1602,15 @@ function rowsHtml(list, ctx){
     prevAt = m.at
     const me = m.from === 'user'
     const who = me ? '你' : nameOf(m.from, state.roles.find(r=>r.id===m.from)?.name || m.from)
-    const av = me ? '你' : avatarOf(m.from)
-    const mySrc = me ? avatarSrc(custom.myAva || '') : ''
-    const otherSrc = me || !String(av).startsWith('/uploads/') ? '' : avatarSrc(av)
+
     const same = prevFrom === m.from && !m.replyTo
-    const fresh = prevMax !== undefined && m.seq > prevMax
-    html += `<div class="row${me?' me':''}${same?' same':''}${fresh?' fresh':''}" data-seq="${m.seq}">
-      ${me
-        ? (mySrc
-            ? '<div class="av me" data-me="1" style="overflow:hidden"><img src="' + mySrc + '" style="width:100%;height:100%;object-fit:cover"></div>'
-            : '<div class="av me" data-me="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3.4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg></div>')
-        : (otherSrc
-            ? '<div class="av"><img src="' + otherSrc + '" style="width:100%;height:100%;object-fit:cover;border-radius:inherit"></div>'
-            : '<div class="av av-' + m.from + '">' + (AVA_SVG[m.from] || esc(av)) + '</div>')}
+    const fresh = prevMax!==undefined && m.seq>prevMax && !m.recalled && !booting && !document.hidden && stickBottom
+    const lag=fresh&&!me?Math.min(arrivalIndex++,3)*72:0
+    html += `<div class="row${me?' me':''}${same?' same':''}${fresh?' fresh':''}" data-seq="${m.seq}"${lag?' style="--lag:'+lag+'ms"':''}>
+      <div class="av ${me?'me':'av-'+esc(m.from)}" data-face="${me?'my':esc(m.from)}" ${me?'data-me="1"':''}>${faceInner(me?'my':m.from)}</div>
       <div class="b">
         <div class="who">${esc(who)}</div>
+        ${!m.recalled?'<div class="rowTools"><button title="引用" data-do="quote">'+ACT_ICON.quote+'</button>'+(m.text?'<button title="复制" data-do="copy">'+ACT_ICON.copy+'</button>':'')+(me?'<button data-do="recall" title="撤回">'+ACT_ICON.recall+'</button>':'')+'</div>':''}
         ${m.replyTo ? '<div class="quote" data-q="' + m.replyTo + '">引用 ' + (quoteOf(m.replyTo) || '一条消息') + '</div>' : ''}
         ${m.audio ? '<div class="vwrap" data-seq="' + m.seq + '"></div>' : ''}
         <div class="bub${m.audio ? ' hidden' : ''}"${m.recalled ? ' style="opacity:.55;font-style:italic"' : ''}>${m.recalled ? '（撤回了一条消息）' : esc(m.text)}</div>
@@ -1191,6 +1635,7 @@ function wireRows(root, list){
       if (box) {
         const im = document.createElement('img')
         im.alt = ''
+        if(imagesOf(m).length>1){paintAlbum(m,box);continue}
         const isMeme = String(m.image).startsWith('meme:')
         const path = imgUrl(m.image)
         if (isMeme) im.className = 'meme'
@@ -1322,6 +1767,19 @@ function wireRows(root, list){
     a.onclick = () => pickMyAvatar()
   })
 
+  root.querySelectorAll('.av[data-face]:not([data-me])').forEach(a=>{a.onclick=()=>openDetails('dm:'+a.dataset.face)})
+  root.querySelectorAll('.rowTools button').forEach(b=>{
+    b.onpointerdown=e=>e.stopPropagation()
+    b.onclick=e=>{
+      e.stopPropagation()
+      const seq=Number(b.closest('.row').dataset.seq)
+      if(b.dataset.do==='recall'){showActions(seq);return}
+      const m=state.messages[cur]?.find(x=>x.seq===seq)
+      if(!m||m.recalled)return
+      if(b.dataset.do==='quote')quoteMessage(m)
+      else copyMessage(m)
+    }
+  })
   // 长按消息：复制 / 撤回
   root.querySelectorAll('.row').forEach(row => {
     let timer = null
@@ -1334,6 +1792,7 @@ function wireRows(root, list){
       }, 520)
     }
     const cancel = () => { if (timer) { clearTimeout(timer); timer = null } }
+    row.oncontextmenu = e => { e.preventDefault();cancel();showActions(seq) }
     row.onpointerdown = start
     row.onpointerup = cancel
     row.onpointercancel = cancel
@@ -1364,10 +1823,106 @@ function addTypingRow(el){
   el.appendChild(t)
 }
 
+function renderPreviousButton(el,more){
+  let n=el.querySelector('#earlier')
+  if(!more){n?.remove();return}
+  if(n)return
+  n=document.createElement('button')
+  n.id='earlier'
+  n.textContent='查看更早的消息'
+  n.onclick=()=>{limits.set(cur,(limits.get(cur)||160)+180);renderMsgs()}
+  el.prepend(n)
+}
+const openCalls=new Set()
+function callDuration(start,end){
+ if(!end)return '通话中'
+ const seconds=Math.max(0,Math.floor((end-start)/1000))
+ return [Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':')
+}
+function foldCalls(el,rows){
+ const groups=new Map(),index=new Map(rows.filter(m=>m.callId).map(m=>[m.seq,m]))
+ if(!index.size)return
+ for(const node of el.querySelectorAll('.row[data-seq]')){
+   const m=index.get(Number(node.dataset.seq));if(!m)continue
+   if(!groups.has(m.callId))groups.set(m.callId,[])
+   groups.get(m.callId).push({node,m})
+ }
+ for(const [id,list] of groups){
+   const {node,m}=list[0],last=list.at(-1).m
+   const end=last.callEnd||m.callEnd
+   let btn=node.previousElementSibling
+   if(!btn?.classList.contains('callSummary')){
+     btn=document.createElement('button')
+     btn.type='button';btn.className='callSummary'
+     btn.innerHTML=document.querySelector('#headCall svg').outerHTML+'<b>语音通话</b><span></span><small></small><i>⌄</i>'
+     node.before(btn)
+   }
+   const duration=callDuration(m.callStart,end)
+   btn.querySelector('span').textContent=duration
+   const update=()=>{
+     const opened=openCalls.has(id)
+     btn.setAttribute('aria-expanded',String(opened))
+     btn.querySelector('small').textContent=opened?'收起':list.length+' 条'
+     for(const pair of list){
+       pair.node.hidden=!opened
+       const time=pair.node.previousElementSibling
+       if(time?.classList.contains('timediv'))time.hidden=!opened
+     }
+   }
+   btn.onclick=()=>{
+     const y=btn.getBoundingClientRect().top
+     if(openCalls.has(id))openCalls.delete(id);else openCalls.add(id)
+     update()
+     el.scrollTop+=btn.getBoundingClientRect().top-y
+     updateToBottom()
+   }
+   update()
+ }
+}
+
+function navigateMessage(seq){
+  const list=state.messages[cur]||[]
+  const target=list.findIndex(m=>m.seq===Number(seq))
+  if(target<0)return
+  if(list.length-target>(limits.get(cur)||160)){
+    limits.set(cur,list.length-target+35)
+    renderMsgs()
+  }
+  const row=msgsBox.querySelector('.row[data-seq="'+Number(seq)+'"]')
+  if(!row)return
+  if(list[target]?.callId){openCalls.add(list[target].callId);foldCalls(msgsBox,list)}
+  row.scrollIntoView({block:'center',behavior:'smooth'})
+  row.classList.add('historyHit')
+  setTimeout(()=>row.classList.remove('historyHit'),1700)
+}
+function mergeWindows(batch){
+  const changes=new Set()
+  for(const [conv,rows] of Object.entries(batch||{})){
+    if(!Array.isArray(rows)||!rows.length)continue
+    const prev=state.messages[conv]||[]
+    const mapped=new Map(prev.map(x=>[x.seq,x]))
+    for(const m of rows){
+      const before=mapped.get(m.seq)
+      if(!before||before.audio!==m.audio||before.text!==m.text||before.recalled!==m.recalled||before.image!==m.image||before.replyTo!==m.replyTo||before.callEnd!==m.callEnd||before.callId!==m.callId){
+        mapped.set(m.seq,m);changes.add(conv)
+      }
+    }
+    if(changes.has(conv))state.messages[conv]=Array.from(mapped.values()).sort((a,b)=>a.seq-b.seq)
+  }
+  return changes
+}
+const limits=new Map()
+
 function renderMsgs(){
   const el = document.getElementById('msgs')
   const all = state.messages[cur] || []
-  const msgs = all.filter(m => m.text || m.image || m.audio || m.recalled)
+  const history = all.filter(m => m.text || m.image || m.audio || m.recalled)
+  const limit = Math.max(limits.get(cur)||160, lastRender.conv===cur && lastRender.count>0 ?
+    lastRender.count + history.filter(m=>m.seq>(seenMax[cur]||Infinity)).length : 0)
+  limits.set(cur,limit)
+  let first=Math.max(0,history.length-limit)
+  if(history[first]?.callId)first=history.findIndex(m=>m.callId===history[first].callId)
+  const msgs=history.slice(first)
 
   // 记住现在的视口。贴底就继续贴底，否则记住锚点那条消息
   const prevTop = el.scrollTop
@@ -1388,7 +1943,7 @@ function renderMsgs(){
   const tailSeq = msgs[msgs.length - 1].seq
   const dlv = state.delivered?.[cur] || 0
   // 结构签名：seq + 撤回 + 语音。是上次的前缀，就说明只是尾部多了几条
-  const sig = msgs.map(m => m.seq + (m.recalled ? 'r' : '') + (m.audio ? 'a' : '')).join(',')
+  const sig = msgs.map(m => m.seq + (m.callId?'c'+(m.callEnd||0):'') + (m.recalled ? 'r' : '') + (m.audio ? 'a' : '')).join(',')
   const locked = !!state?.locked?.[cur]
 
   // ① 只有「正在输入」变了：动那一行就够，别重画整屏
@@ -1415,6 +1970,7 @@ function renderMsgs(){
     tmp.innerHTML = built.html
     wireRows(tmp, add)
     while (tmp.firstChild) el.appendChild(tmp.firstChild)
+    foldCalls(el,msgs)
     lastRender = { conv: cur, count: msgs.length, sig, prevFrom: built.prevFrom, prevAt: built.prevAt }
     seenMax[cur] = tailSeq
     renderedSig = cur + ':' + msgs.length + ':' + tailSeq
@@ -1428,6 +1984,8 @@ function renderMsgs(){
   const built = rowsHtml(msgs, { prevFrom: null, prevAt: 0, prevMax, tailSeq, dlv })
   el.innerHTML = built.html
   wireRows(el, msgs)
+  foldCalls(el,msgs)
+  renderPreviousButton(el,history.length>msgs.length)
   lastRender = { conv: cur, count: msgs.length, sig, prevFrom: built.prevFrom, prevAt: built.prevAt }
   if (locked) addTypingRow(el)
   if (keepAtBottom) el.scrollTop = el.scrollHeight
@@ -1462,21 +2020,20 @@ function paintSendTag(){
 }
 
 function renderHead(){
+  updateScene()
   const c = state.convs.find(x => x.id === cur)
   const rid = cur.replace('dm:','')
   document.getElementById('headTitle').textContent = nameOf(cur === 'group' ? 'group' : rid, c?.name || '')
   document.getElementById('headSub').textContent = online
-    ? (c?.kind === 'group' ? '三个人都在 · 谁接话看运气' : '私聊 · 只有她在')
+    ? (c?.kind === 'group' ? '群聊 · '+(state.roles||[]).map(r=>nameOf(r.id,r.name)).join('、') : '私聊 · '+moodSummary(rid))
     : '离线 · 只看得到本地记录'
   const a = document.getElementById('headAva')
-  const av = avatarOf(cur === 'group' ? 'group' : rid)
-  const headSrc = typeof av === 'string' && av.startsWith('/uploads/') ? avatarSrc(av) : ''
-  a.className = 'ava ' + CLS[rid]
-  if (headSrc) {
-    a.innerHTML = '<img src="' + headSrc + '" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">'
-  } else {
-    a.innerHTML = AVA_SVG[cur === 'group' ? 'group' : rid] || esc(av)
-  }
+  a.className = 'ava '+CLS[rid]
+  a.dataset.face=rid
+  const dial=document.getElementById('headCall')
+  dial.hidden=!(cur.startsWith('dm:')&&['role1','role2','role3'].includes(rid)&&(desktopHost||typeof window.NChat?.openVoice==='function'))
+  const sig=rid+':'+avatarSrc(avatarOf(rid))
+  if(a.dataset.sig!==sig){a.dataset.sig=sig;a.innerHTML=faceInner(rid,true)}
 }
 
 /* 改名：点标题改群名，长按会话项改昵称。头像字符也能改。 */
@@ -1488,64 +2045,10 @@ function renameConv(id){
   askText(isGroup ? '改群名' : ('改「' + curName + '」的昵称'), curName, (v) => {
     if (isGroup) custom.groupName = v
     else { custom.names = custom.names || {}; custom.names[rid] = v }
-    saveCustom(); renderAll()
+    saveCustom();lastRender.conv="";renderAll();if(detailsOpen())renderDetails()
   })
 }
 
-/** 换我自己的头像。 */
-function pickMyAvatar(){
-  const inp = document.createElement('input')
-  inp.type = 'file'
-  inp.accept = 'image/*'
-  inp.onchange = async () => {
-    const f = inp.files && inp.files[0]
-    if (!f) return
-    if (f.size > 6 * 1024 * 1024) { alert('头像 6MB 以内'); return }
-    const rd = new FileReader()
-    rd.onload = async () => {
-      const r = await api('/api/upload', {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ data: rd.result, name: f.name })
-      })
-      if (!r.ok) { alert(r.error || '上传失败'); return }
-      custom.myAva = '/uploads/' + r.name
-      saveCustom(); renderMsgs()
-      api('/api/avatars', { method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ who: 'my', name: r.name }) }).catch(() => {})
-    }
-    rd.readAsDataURL(f)
-  }
-  inp.click()
-}
-
-function renameAvatar(id){
-  const rid = id.replace('dm:','')
-  const isGroup = id === 'group'
-  const inp = document.createElement('input')
-  inp.type = 'file'
-  inp.accept = 'image/*'
-  inp.onchange = async () => {
-    const f = inp.files && inp.files[0]
-    if (!f) return
-    if (f.size > 6 * 1024 * 1024) { alert('头像 6MB 以内'); return }
-    const rd = new FileReader()
-    rd.onload = async () => {
-      const r = await api('/api/upload', {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ data: rd.result, name: f.name })
-      })
-      if (!r.ok) { alert(r.error || '上传失败'); return }
-      if (isGroup) custom.groupAva = '/uploads/' + r.name
-      else { custom.avars = custom.avars || {}; custom.avars[rid] = '/uploads/' + r.name }
-      saveCustom(); renderAll()
-      // 同步给电脑那边的推送服务，通知里才能用真头像
-      api('/api/avatars', { method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ who: isGroup ? 'group' : rid, name: r.name }) }).catch(() => {})
-    }
-    rd.readAsDataURL(f)
-  }
-  inp.click()
-}
 
 function renderAll(){ renderConvs(); renderMsgs(); renderHead() }
 
@@ -1616,17 +2119,10 @@ async function idbGet(store, key) {
 /** 某个会话的全部消息，按 seq 升序 —— 索引游标天然就是主键序。 */
 async function idbMsgs(conv) {
   const db = await idbOpen()
-  return new Promise((ok) => {
-    const out = []
-    const rq = db.transaction('msgs', 'readonly').objectStore('msgs')
-      .index('conv').openCursor(IDBKeyRange.only(conv))
-    rq.onsuccess = () => {
-      const c = rq.result
-      if (!c) { ok(out); return }
-      out.push(c.value)
-      c.continue()
-    }
-    rq.onerror = () => ok(out)
+  return new Promise((ok,fail)=>{
+    const rq=db.transaction('msgs','readonly').objectStore('msgs').index('conv').getAll(IDBKeyRange.only(conv))
+    rq.onsuccess=()=>ok(rq.result)
+    rq.onerror=()=>fail(rq.error)
   })
 }
 
@@ -1732,6 +2228,7 @@ async function trimMedia() {
   const target = MEDIA_LIMIT * 0.9
   const drop = []
   for (const r of rows) {
+    if (faceIDs.some(id=>pathForFace(id)===r.path))continue
     if (total <= target) break
     total -= r.size
     drop.push(r.path)
@@ -1818,7 +2315,7 @@ async function storeMessages(byConv) {
   const list = []
   for (const arr of Object.values(byConv || {})) for (const m of arr) list.push(m)
   if (list.length === 0) return
-  try { await idbPutMany('msgs', list) } catch (e) { recordError('IDB', String(e), 'storeMessages') }
+  try { await idbPutMany('msgs', list) } catch (e) { recordError('IDB', String(e), 'storeMessages');return false }
 }
 
 async function fillMessages() {
@@ -1864,7 +2361,7 @@ async function syncArchive(silent) {
 async function prefetchAllMedia() {
   for (const list of Object.values(state.messages || {})) {
     for (const m of list) {
-      if (m.image) wantMedia(imgUrl(m.image))
+      for(const img of imagesOf(m))wantMedia(imgUrl(img))
       if (m.audio) wantMedia('/audio/' + encodeURIComponent(m.audio))
     }
   }
@@ -1890,6 +2387,8 @@ function setComposerEnabled(on) {
 
 function goOffline(silent) {
   const was = online
+  stopUpdates();liveCursor=""
+  lastRev=-1
   online = false
   setComposerEnabled(false)
   const dot = document.getElementById('healthDot')
@@ -1901,6 +2400,7 @@ function goOffline(silent) {
 function goOnline(silent) {
   const was = online
   online = true
+  void syncFaces()
   failCount = 0
   setComposerEnabled(true)
   const dot = document.getElementById('healthDot')
@@ -1960,32 +2460,83 @@ function loadCache(){
  */
 /** 上一次见到的消息流版本号。服务端只要追加 / 撤回 / 配上语音就 +1。 */
 let lastRev = -1
+// The long request is independent of refresh() so it never holds up Send.
+let liveCursor='', liveRequest=null, liveTimer=0
+function stopUpdates(){
+ clearTimeout(liveTimer)
+ if(liveRequest){liveRequest.abort();liveRequest=null}
+}
+function planUpdates(ms=0){
+ clearTimeout(liveTimer)
+ if(!online||booting||document.hidden||!liveCursor||liveRequest)return
+ liveTimer=setTimeout(receiveUpdates,ms)
+}
+async function receiveUpdates(){
+ if(!online||booting||document.hidden||!liveCursor||liveRequest)return
+ if(refreshing||switchingId)return planUpdates(80)
+ const cursor=liveCursor,rev=lastRev,ctrl=new AbortController()
+ liveRequest=ctrl
+ let retry=0
+ const timeout=setTimeout(()=>ctrl.abort(),19000)
+ try{
+   const q=await api('/api/updates?rev='+rev+'&cursor='+encodeURIComponent(cursor),{signal:ctrl.signal,cache:'no-store'})
+   if(!q?.ok||!q.liveCursor||typeof q.rev!=='number')throw Error('update unavailable')
+   // Let the matching POST receipt draw the outgoing bubble first.
+   for(let i=0;i<30&&composer().busy&&liveRequest===ctrl;i++)await new Promise(done=>setTimeout(done,25))
+   if(liveRequest!==ctrl||cursor!==liveCursor||lastRev!==rev)return
+   if(refreshing||switchingId){retry=80;return}
+   await refresh(false,q)
+ }catch{
+   if(liveRequest!==ctrl)return
+   liveCursor=''
+   retry=1400
+   if(online&&!document.hidden)void refresh()
+ }finally{
+   clearTimeout(timeout)
+   if(liveRequest===ctrl){liveRequest=null;planUpdates(retry)}
+ }
+}
+function resumeUpdates(){
+ if(document.hidden||!online||booting)return
+ if(liveCursor)planUpdates()
+ else void refresh()
+}
+document.addEventListener('visibilitychange',()=>document.hidden?stopUpdates():resumeUpdates())
+window.addEventListener('pagehide',stopUpdates)
+window.addEventListener('pageshow',resumeUpdates)
+window.addEventListener('offline',()=>{stopUpdates();if(online)goOffline(true)})
 
-async function refresh(silent){
+async function refresh(silent,packet){
   if (!online || !state || refreshing || switchingId) return
   refreshing = true
   try {
     // 先问一句「消息流变了没」。没变就只同步锁和送达状态，不拉全量 ——
     // 全量一次一百多 KB，1.6 秒一次，手机走组网就是每小时两百多兆。
-    const q = await api('/api/state?slim=1')
+    const q = packet || await api('/api/state?slim=1')
+    const key=typeof q?.liveCursor==='string'?q.liveCursor:''
+    if(q?.reset||(key&&liveCursor&&key.split('.')[0]!==liveCursor.split('.')[0]))lastRev=-1
     if (q && typeof q.rev === 'number') {
       const lockedChanged = JSON.stringify(q.locked || {}) !== JSON.stringify(state.locked || {})
       const dlvChanged = JSON.stringify(q.delivered || {}) !== JSON.stringify(state.delivered || {})
+      const nextMood=JSON.stringify(state.moods)!==JSON.stringify(q.moods||state.moods)
       state.moods = q.moods || state.moods
+      if(nextMood){renderHead();updateMood()}
       state.locked = q.locked || state.locked
       state.delivered = q.delivered || state.delivered
       failCount = 0
-      if (q.rev === lastRev) {
+      if (q.rev === lastRev && state.convs.length) {
+        liveCursor=key
         // 没新消息，但「正在输入」的开始 / 结束得跟上，不然那行会一直挂着
         if (lockedChanged) renderMsgs()
         else if (dlvChanged) paintSendTag()
         return
       }
-      lastRev = q.rev
+      // 只有全量合并成功后才提交本轮修订号
     }
 
-    const d = await api('/api/state')
-    if (typeof d.rev === 'number') lastRev = d.rev
+    const incremental=packet&&packet.patch&&packet.since===lastRev&&lastRev>=0&&state.convs.length
+    const d=incremental?{...state,...packet,messages:packet.patch}:await api('/api/state')
+    if (!d || !d.messages || !Array.isArray(d.convs)) throw Error('没有拿到有效会话')
     failCount = 0
     state.roles = d.roles || state.roles
     state.convs = d.convs || state.convs
@@ -1997,44 +2548,44 @@ async function refresh(silent){
     state.at = Date.now()
 
     // 最近 200 条落库。撤回改的是同一条，靠这次覆盖同步过来。
-    await storeMessages(d.messages)
+    const persisted=await storeMessages(d.messages)
+    mergeWindows(d.messages)
     await saveMeta({ roles: state.roles, convs: state.convs, readAt: state.readAt, delivered: state.delivered, moods: state.moods, at: state.at })
-    saveCache(d)
+    saveCache(incremental?state:d)
+    liveCursor=persisted===false?'':key
+    if(persisted!==false && typeof d.rev==='number') lastRev=d.rev
 
     if (silent) return
 
-    // 只看当前会话有没有新东西。别的会话有人说话不该动这一屏 ——
-    // 之前用全局最大 seq 判断，私聊来一句就把群聊整页重建一次，看着像乱跳。
-    const arr = d.messages?.[cur] || []
-    const tail = arr.length ? arr[arr.length - 1].seq : 0
-    const localTail = seenMax[cur] || 0
-    const changed = tail > localTail
-    // 送达进度变了但消息没变（刚发出去那条被模型收下了）——也得重画，
-    // 不然那行「发送中」会一直挂着
-    const dlvNow = d.delivered?.[cur] || 0
+    const dlvNow = state.delivered?.[cur] || 0
     const dlvChanged = dlvNow !== (seenDlv[cur] || 0)
     seenDlv[cur] = dlvNow
-
-    if (changed) {
-      try { state.messages[cur] = await idbMsgs(cur) } catch (e) {}
+    if(!switchingId){
+      renderConvs()
+      renderHead()
+      // renderMsgs 自己判断追加、修订和锁变化，其他会话仅更新侧栏。
+      renderMsgs()
+      if(dlvChanged)paintSendTag()
     }
-    renderConvs()
-    renderHead()
-    if (changed) renderMsgs()
-    else if (dlvChanged) paintSendTag()
   } catch (err) {
+    liveCursor=''
     // 一次失败先当抖动，连续两次才认定离线
     failCount++
     if (failCount >= 2) goOffline()
   } finally {
     refreshing = false
+    planUpdates()
   }
 }
 
+document.getElementById('msgs').addEventListener('wheel',landFlight,{passive:true})
+document.getElementById('msgs').addEventListener('touchstart',landFlight,{passive:true})
 document.getElementById('msgs').addEventListener('scroll', () => {
   const el = document.getElementById('msgs')
+  if (el.scrollTop < 24 && !switchingId && !booting && el.scrollHeight > el.clientHeight+100){stickBottom=false;el.querySelector('#earlier')?.click()}
   stickBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 90
   updateToBottom()
+  if(stickBottom&&state?.messages?.[cur]?.length)markSeen(cur)
 })
 
 /* 顶栏和输入卡都是浮在列表上层的，列表得按它们的实际高度留出空隙。
@@ -2137,6 +2688,7 @@ try {
   window.addEventListener('resize', syncInsets)
 }
 window.addEventListener('resize', syncInsets)
+window.addEventListener('resize', landFlight)
 window.addEventListener('orientationchange', () => setTimeout(syncInsets, 120))
 if (window.visualViewport) {
   visualViewport.addEventListener('resize', () => {
@@ -2174,7 +2726,9 @@ function autoGrow(ta){
 async function switchTo(id, opts){
   const animate = !(opts && opts.animate === false)
   saveDraft()
+  landFlight()
   const same = id === cur
+  if(!same && typeof closeDetails==='function'){closeDetails();if(get('searchBar').classList.contains('on'))toggleSearch(false)}
   cur = id
   loadDraft()
   paintComposer()
@@ -2198,97 +2752,244 @@ async function switchTo(id, opts){
   const el = document.getElementById('msgs')
   el.scrollTop = el.scrollHeight
   // 换页时整屏淡一下，硬切太生硬；启动那一次不要，第一帧直接是清楚的
-  if (animate && el.animate) el.animate([{ opacity: .3 }, { opacity: 1 }], { duration: 170, easing: 'ease-out' })
+  if (animate && !same && el.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) el.animate([{ opacity: .3 }, { opacity: 1 }], { duration: 170, easing: 'ease-out' })
   lastSeq[id] = seenMax[id]
 }
 
-function paintComposer(){
-  const draft = composer()
-  document.getElementById('input').readOnly = draft.busy
-  const bar = document.getElementById('replyBar')
-  bar.classList.toggle('on', !!draft.quote)
-  bar.querySelector('.who').textContent = draft.quote?.who || ''
-  bar.querySelector('.tx').textContent = draft.quote?.text || ''
-  const box = document.getElementById('pending')
-  box.textContent = ''
-  box.classList.toggle('on', !!draft.image)
-  if (!draft.image) return
-  const wrap = document.createElement('div')
-  wrap.className = 'pimg'
-  const im = document.createElement('img')
-  im.src = apiBase() + '/uploads/' + encodeURIComponent(draft.image)
-  const x = document.createElement('span')
-  x.className = 'x'
-  x.textContent = '×'
-  x.onclick = () => {
-    if (draft.busy) return
-    draft.upload++
-    draft.image = ''
-    paintComposer()
-  }
-  wrap.appendChild(im); wrap.appendChild(x); box.appendChild(wrap)
+let currentImageInput=null
+function showImagePicker(input){
+ currentImageInput=input
+ input.click()
 }
-
-function pickImage(){
-  const id = cur, draft = composer(id)
-  if (draft.busy) return
-  const inp = document.createElement('input')
-  inp.type = 'file'
-  inp.accept = 'image/*'
-  inp.onchange = async () => {
-    const f = inp.files && inp.files[0]
-    if (!f) return
-    if (f.size > 12 * 1024 * 1024) { alert('图太大了，12MB 以内'); return }
-    if (draft.busy) return
-    const upload = ++draft.upload
-    const rd = new FileReader()
-    rd.onload = async () => {
-      try {
-        const r = await api('/api/upload', {
-          method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ data: rd.result, name: f.name })
-        })
-        if (!r.ok) { alert(r.error || '上传失败'); return }
-        if (upload !== draft.upload) return
-        draft.image = r.name
-        if (id === cur) paintComposer()
-      } catch (e) { alert('上传出错：' + e.message) }
+if(typeof window!=='undefined')window.__nchatReceivePictures=paths=>{
+ const target=currentImageInput
+ if(!target||!Array.isArray(paths)||!paths.length||paths.length>9)return false
+ currentImageInput=null
+ ;(async()=>{
+  try{
+    const files=[]
+    for(const [i,path] of paths.entries()){
+      if(!/^\/picked\/[a-f0-9-]{36}$/.test(path))throw Error('无法读取所选图片')
+      const r=await fetch(path,{cache:'no-store'})
+      if(r.status===413)throw Error('单张图片不能超过 12 MB')
+      if(!r.ok)throw Error('无法读取所选图片')
+      const blob=await r.blob()
+      if(!blob.size||!blob.type.startsWith('image/'))throw Error('无法读取所选图片')
+      files.push(new File([blob],'photo-'+(i+1)+'.'+blob.type.slice(6),{type:blob.type}))
     }
-    rd.readAsDataURL(f)
-  }
-  inp.click()
+    target.consumeFiles(files)
+  }catch(e){showToast(e.message||'无法读取图片，请重新选择')}
+ })()
+ return true
 }
-
+// Uploads are scoped to the conversation where the picker opened.
+function paintComposer(){
+  const draft=composer(),bar=document.getElementById('replyBar'),box=document.getElementById('pending')
+  const input=document.getElementById('input')
+  input.readOnly=!!draft.busy&&input!==document.activeElement
+  document.getElementById('send').classList.toggle('loading',draft.busy)
+  bar.classList.toggle('on',!!draft.quote)
+  bar.querySelector('.who').textContent=draft.quote?.who||''
+  bar.querySelector('.tx').textContent=draft.quote?.text||''
+  box.textContent=''
+  box.classList.toggle('on',!!draft.items.length)
+  for(const [i,item] of draft.items.entries()){
+    const cell=document.createElement('div'),im=document.createElement('img')
+    cell.className='pendingItem '+item.status
+    im.src=item.preview||apiBase()+'/uploads/'+encodeURIComponent(item.name)
+    im.alt='第 '+(i+1)+' 张图片'
+    cell.appendChild(im)
+    const remove=document.createElement('button')
+    remove.className='removeImage';remove.title='移除第 '+(i+1)+' 张';remove.textContent='×'
+    remove.onclick=()=>{
+      if(draft.busy)return
+      draft.items=draft.items.filter(x=>x!==item)
+      item.controller?.abort()
+      if(item.preview)URL.revokeObjectURL(item.preview)
+      draft.image=draft.items[0]?.name||'';paintComposer()
+    }
+    cell.appendChild(remove)
+    const mark=document.createElement('button')
+    mark.className='uploadMark'
+    mark.textContent=item.status==='fail'?'重试':item.status==='ready'?String(i+1):'上传中'
+    mark.title=item.status==='fail'?item.error||'重试':'查看图片'
+    if(item.status==='fail')mark.onclick=()=>uploadOne(cur,draft,item)
+    else if(item.preview)im.onclick=()=>openViewer(item.preview)
+    cell.appendChild(mark);box.appendChild(cell)
+  }
+}
+function uploadOne(id,draft,item){
+  item.status='queued'
+  if(cur===id)paintComposer()
+  if((draft.uploading||0)>=2)return
+  draft.uploading=(draft.uploading||0)+1
+  item.status='loading'
+  function next(){
+    draft.uploading--
+    const queued=draft.items.find(candidate=>candidate.status==='queued')
+    if(queued)uploadOne(id,draft,queued)
+  }
+  const reader=new FileReader()
+  const fail=reason=>{item.status='fail';item.error=reason;if(id===cur&&draft.items.includes(item)){paintComposer();showToast(reason)}}
+  reader.onerror=()=>{fail('无法读取这张图片');next()}
+  reader.onload=async()=>{
+    if(!draft.items.includes(item)){next();return}
+    const ctrl=new AbortController()
+    item.controller=ctrl
+    const timer=setTimeout(()=>ctrl.abort(),60000)
+    try{
+      const r=await api('/api/upload',{method:'POST',headers:{'content-type':'application/json'},signal:ctrl.signal,
+        body:JSON.stringify({data:reader.result,name:item.file.name})})
+      if(!r.ok||!r.name){fail(r.error||'图片上传失败，请点重试');return}
+      if(!draft.items.includes(item))return
+      item.name=r.name;item.status='ready';draft.image=draft.items[0]?.name||''
+      if(cur===id)paintComposer()
+    }catch{fail('图片上传中断，请点重试')}
+    finally{clearTimeout(timer);item.controller=null;next()}
+  }
+  reader.readAsDataURL(item.file)
+}
+function addPictures(id,files){
+ const draft=composer(id)
+ if(draft.busy)return
+ const list=Array.from(files||[])
+ if(list.length+draft.items.length>9){showToast('每条消息最多 9 张图片，请减少选择');return}
+ for(const file of list){
+   if(file.size>12*1024*1024){showToast('单张图片不能超过 12 MB');continue}
+   if(file.type&&!/^image\/(png|jpeg|gif|webp)$/i.test(file.type)){showToast('请选择 JPG、PNG、GIF 或 WebP 格式');continue}
+   let preview=''
+   try{preview=URL.createObjectURL(file)}catch{}
+   const item={file,name:'',preview,status:'loading'}
+   draft.items.push(item)
+   uploadOne(id,draft,item)
+ }
+}
+function pickImage(){
+ const id=cur
+ if(composer(id).busy)return
+ const inp=document.createElement('input')
+ inp.type='file';inp.multiple=true;inp.accept='image/png,image/jpeg,image/gif,image/webp'
+ inp.consumeFiles=files=>addPictures(id,files)
+ inp.onchange=()=>inp.consumeFiles(inp.files)
+ showImagePicker(inp)
+}
 function clearReply(){
   if (composer().busy) return
   composer().quote = null
   paintComposer()
 }
 
+// Capture physical positions just before clearing the composer. Until the server
+// accepts a message its draft stays editable on failure and never enters history.
+let flying=null
+function landFlight(){
+ const f=flying
+ if(!f)return
+ flying=null
+ f.copy.remove()
+ f.target.style.visibility=''
+ f.row.classList.remove('landing')
+}
+function takeOff(id,ta){
+ if(cur!==id||!ta.getBoundingClientRect||document.hidden||!ta.animate||
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches)return null
+ const r=ta.getBoundingClientRect()
+ if(!r.width||!r.height)return null
+ const el=document.getElementById('msgs'),last=el.querySelectorAll('.row')
+ const tail=last[last.length-1]
+ const before=tail?.getBoundingClientRect()
+ return {x:r.left+2,y:r.top+parseFloat(getComputedStyle(ta).paddingTop),last:tail,before,seq:seenMax[id]||0}
+}
+function flyReceipt(id,shot,seq){
+ if(!shot||cur!==id||document.hidden||!stickBottom)return
+ const list=document.getElementById('msgs')
+ const row=seq?list.querySelector('.row.me[data-seq="'+seq+'"]'):[...list.querySelectorAll('.row.me')].at(-1)
+ if(!row||Number(row.dataset.seq)<=shot.seq)return
+ const target=row.querySelector('.bub')
+ if(!target||target.querySelector('img')||target.classList.contains('hidden'))return
+ landFlight()
+ row.classList.remove('fresh')
+ row.classList.add('landing')
+ syncInsets()
+ list.scrollTop=list.scrollHeight
+ const end=target.getBoundingClientRect()
+ if(!end.width||end.height>list.clientHeight*.58||end.top<get('topbar').getBoundingClientRect().bottom){
+   row.classList.remove('landing');return
+ }
+ // As the new row takes up space, ease the previous messages upward as a group.
+ const diff=shot.last?.isConnected?shot.before.top-shot.last.getBoundingClientRect().top:0
+ if(diff>1&&diff<260){
+   const top=list.getBoundingClientRect().top
+   for(let n=row.previousElementSibling;n;n=n.previousElementSibling){
+     if(n.getBoundingClientRect().bottom+diff<top)break
+     if(n.matches('.row,.timediv'))n.animate([{transform:'translateY('+diff+'px)'},{transform:'translateY(0)'}],{duration:290,easing:'cubic-bezier(.19,.78,.24,1)'})
+   }
+ }
+ const copy=document.createElement('div')
+ copy.className='row me flightCopy';copy.setAttribute('aria-hidden','true')
+ Object.assign(copy.style,{left:end.left+'px',top:end.top+'px',width:end.width+'px',height:end.height+'px'})
+ const bubble=target.cloneNode(true)
+ copy.appendChild(bubble);document.body.appendChild(copy)
+ target.style.visibility='hidden'
+ flying={copy,target,row}
+ const dx=shot.x-end.left-13,dy=shot.y-end.top-9
+ const duration=Math.min(455,Math.max(340,300+Math.hypot(dx,dy)*.18))
+ // Preserve the exact final wrapping while the text arcs up and right.
+ const pose=(x,y,s)=>'translate3d('+x+'px,'+y+'px,0) scale('+s+')'
+ const flight=copy.animate([
+   {transform:pose(dx,dy,.95),opacity:.72},
+   {transform:pose(dx*.72,dy*.61,.988),opacity:1,offset:.28},
+   {transform:pose(dx*.42,dy*.26,1.01),opacity:1,offset:.58},
+   {transform:pose(dx*.18,dy*.065,1.008),opacity:1,offset:.82},
+   {transform:pose(0,0,1),opacity:1}
+ ],{duration,easing:'cubic-bezier(.26,.65,.25,1)',fill:'both'})
+ bubble.animate([{borderRadius:'21px',boxShadow:'0 9px 22px #15183a2e'},{borderRadius:getComputedStyle(target).borderRadius,boxShadow:getComputedStyle(target).boxShadow}],{duration})
+ const finish=()=>{if(flying?.copy===copy)landFlight()}
+ flight.onfinish=finish;flight.oncancel=finish
+}
+function acceptReceipt(id,msg,shot){
+ if(!msg||msg.conv!==id||msg.from!=='user'||!Number.isSafeInteger(msg.seq))return false
+ const existing=state.messages[id]?.find(x=>x.seq===msg.seq)
+ if(!existing)mergeWindows({[id]:[msg]})
+ renderConvs()
+ if(cur===id&&!switchingId){
+   stickBottom=true;syncInsets();renderMsgs()
+   if(!existing?.recalled)flyReceipt(id,shot,msg.seq)
+ }
+ return true
+}
 async function send(){
   const id = cur, draft = composer(id)
   const ta = document.getElementById('input')
   const btn = document.getElementById('send')
   const text = ta.value.trim(), image = draft.image, replyTo = draft.quote?.seq || 0
-  if ((!text && !image) || sending) return
+  if(draft.busy)return
+  if(draft.items.some(x=>x.status!=='ready')){showToast('请等待图片上传完成，或重试失败的图片');return}
+  const images=draft.items.map(x=>x.name)
+  if(!text&&!image)return
   // 等确认再清空。切走后可以编辑别的会话，回包只操作原会话。
   saveDraft()
+  let receipt=null,shot=null
   sending = draft.busy = true
-  ta.readOnly = true
+  draft.sentValue=ta.value
+  if(document.activeElement!==ta)ta.readOnly=true
   btn.classList.add('loading')
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 30000)
   try {
-    const r = await api('/api/send', {
+    const r = await api(images.length>1?'/api/send-images':'/api/send', {
       method:'POST', headers:{'content-type':'application/json'}, signal: controller.signal,
-      body: JSON.stringify({ conv: id, text, image, replyTo })
+      body: JSON.stringify({ conv:id, text, image, replyTo, ...(images.length>1?{images}:{}) })
     })
     if (!r.ok) {
-      showToast(r.error || '发送失败，草稿已保留')
+      showToast(images.length>1&&/未知|not found|没有这个|no such|不存在|不认识/i.test(r.error||'')?'请在桌面端的服务页重启聊天核心，多图草稿已保留':(r.error || '发送失败，草稿已保留'))
       return
     }
+    receipt=r.message
+    if(text&&!image)shot=takeOff(id,ta)
     localStorage.removeItem(draftKey(id))
-    if (draft.image === image) draft.image = ''
+    for(const item of draft.items)if(item.preview)URL.revokeObjectURL(item.preview)
+    draft.items=[];draft.image=''
     draft.quote = null
     if (cur === id) { ta.value = ''; autoGrow(ta) }
   } catch {
@@ -2296,12 +2997,15 @@ async function send(){
     return
   } finally {
     clearTimeout(timer)
+    draft.sentValue=undefined
     sending = draft.busy = false
-    btn.classList.remove('loading')
     if (id === cur) paintComposer()
   }
+  const confirmed=acceptReceipt(id,receipt,shot)
+  if(confirmed&&liveCursor){planUpdates();return}
   const before = seenMax[id] || 0
   await refresh()
+  if(!confirmed&&shot)flyReceipt(id,shot)
   if ((seenMax[id] || 0) === before) setTimeout(() => { void refresh() }, 150)
 }
 
@@ -2314,7 +3018,7 @@ function buildAtMenu(){
   menu.querySelectorAll('div').forEach(d => {
     d.onclick = () => {
       const ta = document.getElementById('input')
-      if (ta.readOnly) return
+      if (ta.readOnly||composer().busy) return
       const v = d.dataset.n
       ta.value = (ta.value ? ta.value + ' ' : '') + v + ' '
       saveDraft()
@@ -2335,27 +3039,24 @@ function toggleAt(){
 }
 
 document.getElementById('replyClose').onclick = clearReply
-bindTap(document.getElementById('btnAt'), toggleAt)
-bindTap(document.getElementById('btnImg'), pickImage)
-/**
- * 按一下就走，同时不抢走输入框的焦点（一失焦键盘就收了）。
- * 用 pointerdown 一个事件统一桌面和手机：
- * preventDefault 会顺带掐掉后面的 click，所以动作必须在这里直接执行。
- */
-function bindTap(el, action){
-  if (!el) return
-  el.addEventListener('pointerdown', (e) => {
-    e.preventDefault()
-    action()
-  })
-}
-document.getElementById('send').onclick = send
+// Touch activation is granted on release. Keep the @ button from stealing focus.
+document.getElementById('btnAt').addEventListener('mousedown', e=>e.preventDefault())
+document.getElementById('btnAt').onclick=toggleAt
+document.getElementById('btnImg').onclick=pickImage
+document.getElementById('send').addEventListener('mousedown',e=>e.preventDefault())
+document.getElementById('send').onclick=send
 // 回车不再当发送键：手机输入法的换行键就是 Enter，
 // 拦了它就没法换行。发送只认下面那个按钮。
 document.getElementById('input').addEventListener('keydown', e => {
-  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send() }
+  if (!e.isComposing && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send() }
+})
+// Switching a focused WebView input to readonly dismisses the IME and moves
+// the destination during flight. Lock edits without changing the keyboard.
+document.getElementById('input').addEventListener('beforeinput',e=>{
+  if(composer().busy)e.preventDefault()
 })
 document.getElementById('input').addEventListener('input', e => {
+  if(composer().busy){e.target.value=composer().sentValue??e.target.value;return}
   autoGrow(e.target)
   saveDraft()
 })
@@ -2376,6 +3077,21 @@ const ACT_ICON = {
   del: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/></svg>',
 }
 
+function quoteMessage(m){
+ if(composer().busy||m.conv!==cur)return
+ composer().quote={seq:m.seq,who:'回复 '+(m.from==='user'?'自己':nick(m.from)),text:(m.text||'[图片]').slice(0,40)}
+ paintComposer();get('input').focus({preventScroll:true})
+}
+async function copyMessage(m){
+ try{
+   if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(m.text||'')
+   else{
+     const a=document.createElement('textarea');a.value=m.text||'';a.style.position='fixed';a.style.opacity='0'
+     document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();if(!ok)throw Error()
+   }
+   showToast('已复制')
+ }catch{showToast('复制失败，请选择文字后复制')}
+}
 function showActions(seq){
   const m = (state?.messages?.[cur] || []).find(x => x.seq === seq)
   if (!m || m.recalled) return
@@ -2393,15 +3109,9 @@ function showActions(seq){
     d.onclick = () => {
       box.classList.remove('on')
       if (it.k === 'copy') {
-        navigator.clipboard?.writeText(m.text || '').catch(() => alert('复制失败'))
+        void copyMessage(m)
       } else if (it.k === 'quote') {
-        if (composer().busy || m.conv !== cur) return
-        composer().quote = {
-          seq, who: '回复 ' + (m.from === 'user' ? '自己' : nameOf(m.from, m.from)),
-          text: (m.text || '[图片]').slice(0, 40)
-        }
-        paintComposer()
-        document.getElementById('input').focus({ preventScroll: true })
+        quoteMessage(m)
       } else if (it.k === 'recall') {
         api('/api/recall', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ seq }) })
           .then(r => { if (!r.ok) alert(r.error || '撤不了'); return refresh() })
@@ -2534,7 +3244,7 @@ function applyTheme(){
   root.setAttribute('data-scheme', s)
   root.setAttribute('data-palette', palette)
   root.style.colorScheme = s
-  const bg = (PALETTES.find(p => p.id === palette) || PALETTES[0]).bg[s]
+  const bg = getComputedStyle(root).getPropertyValue('--nc-bg').trim() || (PALETTES.find(p => p.id === palette) || PALETTES[0]).bg[s]
   const meta = document.querySelector('meta[name="theme-color"]')
   if (meta) meta.setAttribute('content', bg)
   try {
@@ -2566,7 +3276,7 @@ function buildThemes(){
     d.dataset.t = p.id
     d.title = p.name
     d.style.background = p.accent
-    d.innerHTML = SEND_CHECK
+    d.innerHTML = SEND_CHECK + '<span>'+p.name+'</span>'
     d.onclick = () => setPalette(p.id)
     box.appendChild(d)
   }
@@ -2596,6 +3306,7 @@ function renderMoods(){
   box.innerHTML = ''
 
   for (const r of (state.roles || [])) {
+    if(paneFor!=='group' && roleOf(paneFor)!==r.id)continue
     const m = state.moods[r.id] || {}
     const vals = MOOD_META.map(x => Math.round(m[x.k] || 0))
     const topIdx = vals.indexOf(Math.max(...vals))
@@ -2637,19 +3348,86 @@ function openSettings(force){
     buildThemes()
     applyTheme()
     bindNetSwitch()
-    renderMoods()
     document.getElementById('setTip').textContent = ''
-    refresh().then(renderMoods).catch(() => {})
+    void refresh()
   }
 }
 
 /* ── 大图预览 ── */
 const viewer = document.getElementById('viewer')
 const viewerImg = viewer.querySelector('img')
+function imagesOf(m){
+ if(!m||m.recalled)return []
+ return Array.isArray(m.images)&&m.images.length?m.images:(m.image?[m.image]:[])
+}
+function paintAlbum(m,box){
+ const files=imagesOf(m)
+ const grid=document.createElement('div')
+ grid.className='album cols'+(files.length===2||files.length===4?'2':'3')
+ files.forEach((file,index)=>{
+   const button=document.createElement('button'),im=document.createElement('img')
+   button.title='查看第 '+(index+1)+' 张'
+   im.alt='图片 '+(index+1);im.loading='lazy'
+   button.appendChild(im)
+   button.onclick=()=>openAlbum(files,index)
+   grid.appendChild(button)
+   void paintImage(im,imgUrl(file))
+ })
+ box.insertBefore(grid,box.firstChild)
+ box.classList.add('hasAlbum')
+}
+let viewerFiles=[],viewerIndex=0,viewerRev=0
+const vPrev=document.getElementById('vPrev'),vNext=document.getElementById('vNext'),vCount=document.getElementById('vCount')
+function viewerStatus(){
+ const more=viewerFiles.length>1
+ vPrev.hidden=vNext.hidden=vCount.hidden=!more
+ vCount.textContent=(viewerIndex+1)+' / '+viewerFiles.length
+}
+async function openAlbum(files,index){
+ viewerFiles=files;viewerIndex=(index+files.length)%files.length
+ const rev=++viewerRev
+ const url=imgUrl(files[viewerIndex])
+ const src=await mediaBlobUrl(url).catch(()=>'')||(online?apiBase()+url:'')
+ if(rev!==viewerRev)return
+ if(!src){showToast('这张图片尚未缓存');return}
+ viewerStatus();viewerImg.src=src;viewer.classList.add('on')
+}
+vPrev.onclick=e=>{e.stopPropagation();openAlbum(viewerFiles,viewerIndex-1)}
+vNext.onclick=e=>{e.stopPropagation();openAlbum(viewerFiles,viewerIndex+1)}
+let vx=0
+viewer.addEventListener('touchstart',e=>{vx=e.touches[0].clientX},{passive:true})
+viewer.addEventListener('touchend',e=>{
+ const diff=e.changedTouches[0].clientX-vx
+ if(viewerFiles.length>1&&Math.abs(diff)>55){e.preventDefault();openAlbum(viewerFiles,viewerIndex+(diff<0?1:-1))}
+},{passive:false})
+document.addEventListener('keydown',e=>{
+ if(viewer.classList.contains('on')&&viewerFiles.length>1&&['ArrowRight','ArrowLeft'].includes(e.key)){
+  e.preventDefault();openAlbum(viewerFiles,viewerIndex+(e.key==='ArrowRight'?1:-1))
+ }
+})
+document.addEventListener('paste',e=>{
+ if(!online||!state||document.querySelector('#dialog.on,#settings.on,#viewer.on'))return
+ const files=[...(e.clipboardData?.files||[])].filter(f=>f.type.startsWith('image/'))
+ if(files.length){e.preventDefault();addPictures(cur,files)}
+})
+let dragTimer
+function dragEnd(){document.body.classList.remove('dragging')}
+for(const ev of ['dragenter','dragover'])document.addEventListener(ev,e=>{
+ if(!Array.from(e.dataTransfer?.types||[]).includes('Files'))return
+ e.preventDefault()
+ if(!online||!state)return
+ document.body.classList.add('dragging')
+ clearTimeout(dragTimer);dragTimer=setTimeout(dragEnd,300)
+})
+document.addEventListener('drop',e=>{
+ e.preventDefault();dragEnd()
+ if(online&&state&&e.dataTransfer?.files?.length)addPictures(cur,e.dataTransfer.files)
+})
 viewer.onclick = () => viewer.classList.remove('on')
 viewer.querySelector('.close').onclick = (e) => { e.stopPropagation(); viewer.classList.remove('on') }
 
 function openViewer(src){
+  viewerFiles=[];viewerRev++;viewerStatus()
   viewerImg.src = src
   viewer.classList.add('on')
 }
@@ -2708,24 +3486,172 @@ function toggleSearch(force){
   else { document.getElementById('searchInput').value = ''; document.getElementById('searchCnt').textContent = ''; renderMsgs() }
 }
 
-function runSearch(kw){
-  const el = document.getElementById('msgs')
-  const cnt = document.getElementById('searchCnt')
-  const msgs = (state?.messages?.[cur] || [])
-  if (kw === '') { cnt.textContent = ''; renderMsgs(); return }
-  const hits = msgs.filter(m => (m.text || '').includes(kw))
-  cnt.textContent = hits.length + ' 条'
-  if (hits.length === 0) { renderMsgs(); return }
-  const target = hits[hits.length - 1]
-  const row = el.querySelector('.row[data-seq="' + target.seq + '"]')
-  if (row) {
-    row.scrollIntoView({ block: 'center', behavior: 'smooth' })
-    row.querySelector('.bub').style.outline = '2px solid var(--accent)'
-    setTimeout(() => { const b = row.querySelector('.bub'); if (b) b.style.outline = '' }, 1600)
-  }
+const get=id=>document.getElementById(id)
+const drawer=get('profilePane')
+const desktopHost=new URLSearchParams(location.search).get('shell')==='desktop'
+const detailsOpen=()=>drawer.classList.contains('shown')
+const roleOf=c=>c.replace(/^dm:/,'')
+const nick=id=>nameOf(id,id==='group'?state?.convs?.find(c=>c.id==='group')?.name||'群聊':state?.roles?.find(r=>r.id===id)?.name||id)
+let paneMode='card',paneFor='group',paneMood=false
+const assetTitle={role1:'潮汐之蓝',role2:'月下微光',role3:'落日花火',group:'群聊'}
+function moodSummary(id){
+ const moods=state?.moods?.[id]||{}
+ const high=MOOD_META.map(x=>({...x,value:Math.round(moods[x.k]||0)})).sort((x,y)=>y.value-x.value)[0]
+ return high?.value>0?({missing:'有点想你',jealousy:'有点吃醋',warmth:'心里暖暖的',worry:'有点担心你',boredom:'在等你聊天',lust:'想靠近你',annoyance:'有点闹情绪'})[high.k]:'心情平静'
 }
-
-document.getElementById('headGear').onclick = () => openSettings()
+function panelIcon(name){
+ const shapes={
+  chat:'<path d="M21 11a9 8 0 0 1-9 8H9l-6 3 1-7a9 8 0 1 1 17-4Z"/><path d="M8 11h.1M12 11h.1M16 11h.1"/>',
+  camera:'<path d="M3 8h4l2-3h6l2 3h4v12H3Z"/><circle cx="12" cy="13" r="3.5"/>',
+  edit:'<path d="m15 5 4 4-10 10-5 1 1-5ZM15 5l2-2 4 4-2 2"/>',
+  find:'<circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>',
+  art:'<rect x="3" y="4" width="18" height="16" rx="4"/><path d="m4 16 5-6 5 5 3-3 4 4"/><circle cx="15" cy="8" r="1"/>',
+  voice:'<path d="M3 11v3m5-8v12m4-15v18m4-14v10m5-7v4"/>',
+  heart:'<path d="M12 21C-6 10 6-2 12 6c6-8 18 4 0 15Z"/>',
+  decor:'<path d="M12 2Q13 11 22 12Q13 13 12 22Q11 13 2 12Q11 11 12 2ZM4 3v4M2 5h4"/>',
+  settings:'<path d="M3 7h8m4 0h6M3 17h3m4 0h11"/><circle cx="13" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+  left:'<path d="m15 5-7 7 7 7"/>',right:'<path d="m9 5 7 7-7 7"/>',x:'<path d="m6 6 12 12M18 6 6 18"/>'
+ }
+ return '<svg viewBox="0 0 24 24" class="uiIcon" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+shapes[name]+'</svg>'
+}
+function roleScene(id,room=false){
+ const star='<path d="M0 -6 Q1 -1 5 0 Q1 1 0 6 Q-1 1 -5 0 Q-1 -1 0 -6" fill="currentColor"/>'
+ const stars=[[30,53],[69,84],[242,39],[283,78],[214,85],[175,17],[91,38],[18,103]].map(([x,y],i)=>'<g transform="translate('+x+' '+y+') scale('+(i%2?.5:.86)+')">'+star+'</g>').join('')
+ const waves='<path d="M-10 119Q34 88 92 113T218 110T335 115V520H-10Z" opacity=".24" fill="currentColor"/><path d="M-10 133Q66 110 109 125T215 132T336 111" fill="none" stroke="currentColor" opacity=".5"/><path d="M-4 154Q68 118 170 145T331 123V520H-4Z" fill="currentColor" opacity=".3"/>'
+ const moon='<path d="M256 18a23 23 0 1 0 23 33 25 25 0 0 1-23-33" fill="#fff2c2"/><path d="M34 76 95 19M35 54l21-19" stroke="currentColor" stroke-linecap="round" opacity=".45"/>'
+ const fluke='<path d="M218 123q33-10 37-35-23 0-32-27 19-2 36 17 6-24 28-29-2 28-21 37 0 20 16 33" fill="currentColor" opacity=".72"/><g fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="63" cy="58" r="14"/><circle cx="76" cy="36" r="5"/><circle cx="43" cy="87" r="5"/></g>'
+ const sun='<circle cx="253" cy="70" r="34" fill="#ffe4a9"/><path d="M211 76h84M228 85h72M219 67h32" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>'+[[40,54],[73,91],[197,90]].map(([x,y],i)=>'<g transform="translate('+x+' '+y+') scale('+(i?.55:1)+')" fill="#ffc39d">'+[0,72,144,216,288].map(a=>'<ellipse transform="rotate('+a+')" cy="-10" rx="7" ry="12"/>').join('')+'<circle r="6" fill="#ffecaf"/></g>').join('')
+ const motif=stars+(id==='role1'?fluke:id==='role3'?sun:moon)
+ const start='<svg class="roleScene" aria-hidden="true" viewBox="0 0 320 165" preserveAspectRatio="none">'
+ if(!room)return start+motif+waves+'</svg>'
+ // Let only the water span the whole room. Keep the portrait art at a fixed aspect ratio.
+ return '<div class="roomScene">'+start+motif+'</svg>'+
+  '<svg class="roomWater" viewBox="0 0 320 165" preserveAspectRatio="none">'+waves+'</svg></div>'
+}
+function updateScene(){
+ const id=roleOf(cur),d=roleTheme[id]||roleTheme.group
+ const signature=cur+':'+(custom.scenes?.[id]!==false)
+ if(get('main').dataset.scene===signature)return
+ const main=get('main');main.dataset.scene=signature;main.dataset.role=id
+ main.style.setProperty('--role',d.tint);main.style.setProperty('--deep',d.deep)
+ main.classList.toggle('immersed',id!=='group'&&custom.scenes?.[id]!==false)
+ get('roomArt').innerHTML=id==='group'?'':roleScene(id,true)
+}
+const mediaRows=conv=>(state?.messages?.[conv]||[]).filter(m=>!m.recalled&&!m.secret)
+function closeDetails(){
+ drawer.classList.remove('shown');drawer.inert=true
+ get('paneMask').classList.remove('on');get('app').classList.remove('details')
+ get('headGear').setAttribute('aria-expanded','false')
+}
+function openDetails(conv=cur,mode='card',mood=false){
+ closeSide();paneFor=conv;paneMode=mode;paneMood=mood
+ drawer.inert=false;drawer.classList.add('shown');get('app').classList.add('details')
+ get('paneMask').classList.add('on')
+ get('headGear').setAttribute('aria-expanded','true')
+ renderDetails();get('paneContent').scrollTop=0
+}
+function updateMood(){
+ if(!detailsOpen()||paneMode!=='card')return
+ for(const node of drawer.querySelectorAll('[data-mood]'))node.textContent=moodSummary(node.dataset.mood)
+ const box=get('moodBox')
+ if(box)renderMoods()
+}
+function renderDetails(){
+ const id=roleOf(paneFor),dm=id!=='group',cfg=roleTheme[id]||roleTheme.group,person=esc(nick(id))
+ const active=cur===paneFor,items=mediaRows(paneFor)
+ const gallery=items.flatMap(m=>imagesOf(m).filter(f=>!f.startsWith('meme:')).map(file=>({file,m}))).reverse()
+ const audios=items.filter(m=>m.audio).reverse()
+ drawer.style.setProperty('--tone',cfg.tint);drawer.style.setProperty('--deep',cfg.deep)
+ const back=paneMode!=='card'||!active
+ const action=(cmd,icon,label,sub='')=>'<button class="actionLine" data-cmd="'+cmd+'">'+panelIcon(icon)+'<span>'+label+'</span><small>'+esc(sub)+'</small>'+panelIcon('right')+'</button>'
+ const member=r=>'<button class="memberLine" data-cmd="member" data-member="'+esc(r.id)+'">'+avaHtml(r.id,CLS[r.id],40)+'<span>'+esc(nick(r.id))+'<small data-mood="'+r.id+'">'+esc(moodSummary(r.id))+'</small></span>'+panelIcon('right')+'</button>'
+ get('paneHead').innerHTML=(back?'<button data-cmd="back" title="返回">'+panelIcon('left')+'</button>':'')+'<strong>'+({card:dm?'角色资料':'群聊资料',photos:'聊天图片',voices:'语音记录'}[paneMode])+'</strong><button data-cmd="close" title="关闭">'+panelIcon('x')+'</button>'
+ const content=get('paneContent')
+ if(paneMode==='photos'){
+   content.innerHTML='<div class="thumbGrid">'+gallery.map((o,i)=>'<button data-cmd="photo" data-idx="'+i+'"><img alt="图片 '+(i+1)+'" loading="lazy"></button>').join('')+'</div>'
+   content.querySelectorAll('img').forEach((img,i)=>void paintImage(img,imgUrl(gallery[i].file)))
+ }else if(paneMode==='voices'){
+   content.innerHTML=audios.map(m=>'<button class="voiceLine" data-cmd="jump" data-idx="'+m.seq+'">'+panelIcon('voice')+'<span>'+esc(m.from==='user'?'你':nick(m.from))+' · '+esc(fmtTime(m.at))+'<small>'+esc((m.text||'语音消息').slice(0,45))+'</small></span>'+panelIcon('right')+'</button>').join('')
+ }else{
+   content.innerHTML='<div class="personaHero">'+roleScene(id)+'<button class="bigFace" data-cmd="avatar" title="更换头像">'+avaHtml(id,CLS[id],88,true)+'<i>'+panelIcon('camera')+'</i></button></div>'+
+   '<div class="personaName"><button data-cmd="rename" title="修改名称">'+person+panelIcon('edit')+'</button><p>'+(dm?'<span data-mood="'+id+'">'+esc(moodSummary(id))+'</span>':(state.roles.length+1)+' 位成员 · 包括你')+'</p></div>'+
+   (!active?'<button class="openDM" data-cmd="chat">'+panelIcon('chat')+'发消息</button>':'')+
+   '<div class="paneGroup shortcuts">'+[['search','find','查找消息'],['photos','art','图片 '+gallery.length],['voices','voice','语音 '+audios.length]].map(([cmd,icon,label])=>'<button data-cmd="'+cmd+'">'+panelIcon(icon)+label+'</button>').join('')+'</div>'+
+   (dm?'<div class="paneGroup"><button class="actionLine" data-cmd="scene">'+panelIcon('decor')+'<span>沉浸模式</span><small>'+assetTitle[id]+'</small><i class="switchDot '+(custom.scenes?.[id]!==false?'on':'')+'"></i></button></div>':
+   '<div class="paneLabel">群聊成员</div><div class="paneGroup">'+state.roles.map(member).join('')+'</div>')+
+   '<div class="paneGroup">'+action('mood','heart',dm?'七维心情':'所有人的心情',paneMood?'收起':'展开')+'<div id="moodBox" '+(paneMood?'':'hidden')+'></div></div>'+
+   '<div class="paneGroup">'+action('avatar','camera',dm?'更换角色头像':'更换群头像')+action('rename','edit',dm?'修改昵称':'修改群名')+'</div>'
+   updateMood()
+ }
+ drawer.onclick=async e=>{
+   const node=e.target.closest('button');if(!node)return
+   const cmd=node.dataset.cmd
+   if(cmd==='close')closeDetails()
+   if(cmd==='back')openDetails(paneMode==='card'?cur:paneFor)
+   if(cmd==='avatar')renameAvatar(paneFor)
+   if(cmd==='rename')renameConv(paneFor)
+   if(cmd==='member')openDetails('dm:'+node.dataset.member)
+   if(cmd==='scene'){
+    custom.scenes=custom.scenes||{};custom.scenes[id]=custom.scenes[id]===false;saveCustom();updateScene();node.querySelector('i').classList.toggle('on',custom.scenes[id])
+   }
+   if(cmd==='mood'){
+    paneMood=!paneMood;get('moodBox').hidden=!paneMood;node.querySelector('small').textContent=paneMood?'收起':'展开'
+    if(paneMood){updateMood();get('moodBox').scrollIntoView({block:'nearest',behavior:'smooth'})}
+   }
+   if(cmd==='photos'||cmd==='voices'){
+    if(!(cmd==='photos'?gallery:audios).length){showToast(cmd==='photos'?'还没有聊天图片':'还没有语音记录');return}
+    openDetails(paneFor,cmd)
+   }
+   if(cmd==='photo')openAlbum(gallery.map(o=>o.file),Number(node.dataset.idx))
+   if(['jump','search','chat'].includes(cmd)){
+    const dest=paneFor;closeDetails();if(cur!==dest)await switchTo(dest)
+    if(cmd==='jump')navigateMessage(node.dataset.idx)
+    if(cmd==='search')toggleSearch(true)
+    if(cmd==='chat')get('input').focus()
+   }
+ }
+}
+get('paneMask').onclick=closeDetails
+get('appSettings').innerHTML=panelIcon('settings')
+get('appSettings').hidden=desktopHost
+get('appSettings').onclick=()=>{closeSide();openSettings(true)}
+get('newMyFace').onclick=pickMyAvatar
+function toggleFrames(value){
+ document.documentElement.dataset.frames=value?'on':'off'
+ get('frameCheck').checked=value
+}
+get('frameCheck').onchange=e=>{localStorage.setItem('nchat_frames',e.target.checked?'on':'off');toggleFrames(e.target.checked)}
+toggleFrames(localStorage.getItem('nchat_frames')!=='off')
+window.nchatUseAppearance=opts=>{
+ if(!opts||!['light','dark','auto'].includes(opts.mode)||!PALETTES.some(p=>p.id===opts.palette))return
+ themeMode=opts.mode;palette=opts.palette
+ localStorage.setItem('nchat_mode',themeMode);localStorage.setItem('nchat_theme',palette)
+ localStorage.setItem('nchat_frames',opts.frames?'on':'off')
+ toggleFrames(opts.frames);applyTheme()
+}
+if(desktopHost&&window.__hostAppearance)window.nchatUseAppearance(window.__hostAppearance)
+function searchStep(direction=0){
+ if(!searchHits.length){get('searchCnt').textContent=get('searchInput').value?'0 条':'';return}
+ searchIdx=(searchIdx+direction+searchHits.length)%searchHits.length
+ get('searchCnt').textContent=(searchIdx+1)+' / '+searchHits.length
+ navigateMessage(searchHits[searchIdx].seq)
+}
+function runSearch(kw){
+ searchHits=kw?mediaRows(cur).filter(m=>(m.text||'').toLowerCase().includes(kw.toLowerCase())):[]
+ searchIdx=searchHits.length-1;searchStep()
+}
+get('prevHit').onclick=()=>searchStep(-1)
+get('nextHit').onclick=()=>searchStep(1)
+get('searchInput').onkeydown=e=>{if(!e.isComposing&&e.key==='Enter'){e.preventDefault();searchStep(e.shiftKey?1:-1)}}
+get('headCall').onclick=()=>{
+ const role=roleOf(cur)
+ if(!online){showToast('连接电脑后再通话');return}
+ if(!cur.startsWith('dm:')||!['role1','role2','role3'].includes(role))return
+ const s=document.documentElement.dataset.scheme==='light'?'light':'dark'
+ if(typeof window.NChat?.openVoice==='function')NChat.openVoice(role,s)
+ else if(desktopHost)window.open('/voice-start?role='+role+'&scheme='+s,'_blank')
+}
+get('headGear').onclick=()=>detailsOpen()?closeDetails():openDetails()
 document.getElementById('setClose').onclick = () => openSettings(false)
 document.getElementById('settings').onclick = (e) => { if (e.target.id === 'settings') openSettings(false) }
 
@@ -2751,11 +3677,25 @@ document.getElementById('searchInput').addEventListener('input', e => runSearch(
 
 document.getElementById('back').onclick = openSide
 document.getElementById('mask').onclick = closeSide
-document.getElementById('headTitle').onclick = () => renameConv(cur)
-document.getElementById('headAva').onclick = () => renameAvatar(cur)
-function openSide(){ document.getElementById('side').classList.add('open'); document.getElementById('mask').classList.add('on') }
+document.getElementById('headTitle').onclick = () => openDetails()
+document.getElementById('headAva').onclick = () => openDetails()
+function openSide(){ renderConvs(); document.getElementById('side').classList.add('open'); document.getElementById('mask').classList.add('on') }
 function closeSide(){ document.getElementById('side').classList.remove('open'); document.getElementById('mask').classList.remove('on') }
 
+// The native console is separate. This page can only open its entry screen.
+if(window.NChat && typeof window.NChat.openConsole==='function'){
+ const button=document.createElement('button')
+ button.id='mobileConsole'
+ button.innerHTML='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="3"/><path d="M8 21h8m-4-4v4m-6-11h3l2-3 2 6 2-3h3"/></svg>控制台<span>›</span>'
+ button.onclick=()=>NChat.openConsole()
+ document.getElementById('side').insertBefore(button,document.getElementById('convs'))
+}
+document.getElementById('feel').onclick=()=>openDetails(cur,'card',true)
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){window.__nchatBack?.();return}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'){e.preventDefault();toggleSearch(true)}
+})
+msgsBox.addEventListener('click',e=>{const q=e.target.closest('[data-q]');if(q)navigateMessage(q.dataset.q)})
 applyTheme()
 document.querySelectorAll('#modeSeg button').forEach(b => { b.onclick = () => setMode(b.dataset.mode) })
 syncInsets()
@@ -2765,6 +3705,7 @@ window.__nchatBack = function () {
   if (document.getElementById('dialog').classList.contains('on')) { document.getElementById('dialog').classList.remove('on'); return true }
   if (document.getElementById('settings').classList.contains('on')) { openSettings(false); return true }
   if (document.getElementById('viewer').classList.contains('on')) { viewer.classList.remove('on'); return true }
+  if(detailsOpen()){closeDetails();return true}
   if (document.getElementById('searchBar').classList.contains('on')) { toggleSearch(false); return true }
   if (document.getElementById('atMenu') && document.getElementById('atMenu').classList.contains('on')) {
     document.getElementById('atMenu').classList.remove('on'); return true
@@ -2775,6 +3716,7 @@ window.__nchatBack = function () {
 
 // 服务状态：每 15 秒 ping 一次，挂了点变红
 async function checkHealth(){
+  if(Date.now()-facesChecked>60000) void syncFaces()
   const dot = document.getElementById('healthDot')
   const t0 = Date.now()
   try {
@@ -2813,6 +3755,7 @@ function paintSplash(){
   const n = document.getElementById('spName')
   if (n) n.textContent = custom.groupName || '群聊'
   const a = document.getElementById('spAva')
+  if (a) a.innerHTML=AVA_SVG.group
   if (!a) return
   const av = avatarOf('group')
   if (typeof av === 'string' && av.startsWith('/uploads/')) {
@@ -2823,6 +3766,8 @@ function paintSplash(){
 
 async function boot(){
   loadDraft()
+  await loadLocalFaces()
+  paintSplash()
   let meta = null
   try { meta = await loadMeta() } catch (e) {}
   void loadMediaDims()
@@ -2867,8 +3812,10 @@ paintSplash()
 boot().catch(function(e){ recordError('BOOT', String(e), 'boot') }).finally(function(){
   booting = false
   reveal()
+  planUpdates()
 })
-setInterval(() => { if (online && !booting) void refresh() }, 1600)
+// Compatibility for computers that still have the previous core loaded.
+setInterval(() => { if (online && !booting && !document.hidden && !liveCursor) void refresh() }, 1600)
 setInterval(() => { if (online) void checkHealth() }, 15000)
 
 // 离线时每 5 秒试一次，通了就自己回来，不用手动重启
